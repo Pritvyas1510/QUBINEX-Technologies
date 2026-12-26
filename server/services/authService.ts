@@ -1,8 +1,15 @@
 import crypto from 'crypto';
 import type { Request } from 'express';
 
-// Signing key kept exclusively in server memory when SESSION_SECRET is unset
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+// Read the configured signing key only when a request needs it.
+// Never generate a fallback key during Worker initialization.
+function getSessionSecret(): string {
+  const secret = process.env.SESSION_SECRET?.trim();
+  if (!secret) {
+    throw new Error('SESSION_SECRET is not configured');
+  }
+  return secret;
+}
 export const TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 const UPLOAD_URL_TTL_MS = 60 * 60 * 1000; // 1 hour
 export const ADMIN_COOKIE_NAME = 'qbx_admin_session';
@@ -82,7 +89,7 @@ export function signAdminToken(email: string, sessionId?: string): SignedAdminTo
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' }), 'utf8').toString('base64url');
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const signingInput = `${header}.${encoded}`;
-  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(signingInput).digest('base64url');
+  const sig = crypto.createHmac('sha256', getSessionSecret()).update(signingInput).digest('base64url');
   return {
     token: `${signingInput}.${sig}`,
     email,
@@ -107,7 +114,7 @@ export function verifyAdminToken(token: string): AdminTokenPayload | null {
   if (!header || !encoded || !providedSig) return null;
 
   const expectedSig = crypto
-    .createHmac('sha256', SESSION_SECRET)
+    .createHmac('sha256', getSessionSecret())
     .update(`${header}.${encoded}`)
     .digest('base64url');
 
@@ -244,7 +251,7 @@ export function signEmailVerificationToken(email: string): { token: string; expi
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' }), 'utf8').toString('base64url');
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const signingInput = `${header}.${encoded}`;
-  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(signingInput).digest('base64url');
+  const sig = crypto.createHmac('sha256', getSessionSecret()).update(signingInput).digest('base64url');
   return { token: `${signingInput}.${sig}`, expiresAt };
 }
 
@@ -256,7 +263,7 @@ export function verifyEmailVerificationToken(token: string, expectedEmail: strin
   if (!header || !encoded || !providedSig) return false;
 
   const expectedSig = crypto
-    .createHmac('sha256', SESSION_SECRET)
+    .createHmac('sha256', getSessionSecret())
     .update(`${header}.${encoded}`)
     .digest('base64url');
   const bufProvided = Buffer.from(providedSig, 'utf8');
@@ -316,7 +323,7 @@ export function signLocalUploadUrl(url: string): string {
   if (segments.length !== 4 || segments[2] === 'projects') return cleanPath;
   const exp = String(Date.now() + UPLOAD_URL_TTL_MS);
   const message = `${segments[2]}/${segments[3]}:${exp}`;
-  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(message).digest('base64url');
+  const sig = crypto.createHmac('sha256', getSessionSecret()).update(message).digest('base64url');
   return `${cleanPath}?exp=${encodeURIComponent(exp)}&sig=${encodeURIComponent(sig)}`;
 }
 
@@ -330,7 +337,7 @@ export function verifyLocalUploadSignature(
   const exp = Number(expRaw);
   if (!Number.isFinite(exp) || exp < Date.now()) return false;
   const message = `${folder}/${filename}:${expRaw}`;
-  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(message).digest('base64url');
+  const expected = crypto.createHmac('sha256', getSessionSecret()).update(message).digest('base64url');
   const bufProvided = Buffer.from(sigRaw, 'utf8');
   const bufExpected = Buffer.from(expected, 'utf8');
   if (bufProvided.length !== bufExpected.length) return false;
