@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { isMongoConnected, isValidObjectId } from '../config/database.ts';
+import { isMongoConnected, isValidObjectId, getScopedModel } from '../config/database.ts';
 import {
   AdminConfigModel,
   AdminSessionModel,
@@ -178,7 +178,7 @@ function mapDoc<T>(doc: Record<string, unknown>): T {
 // --- Admin Config ---
 export async function getAdminConfig(): Promise<AdminConfigRecord | null> {
   if (isMongoConnected()) {
-    const doc = await AdminConfigModel.findOne({ key: 'primary' }).lean<AdminConfigRecord | null>();
+    const doc = await getScopedModel(AdminConfigModel).findOne({ key: 'primary' }).lean<AdminConfigRecord | null>();
     return doc ? { email: doc.email, passwordHash: doc.passwordHash } : null;
   }
   return memoryAdminConfig;
@@ -186,10 +186,10 @@ export async function getAdminConfig(): Promise<AdminConfigRecord | null> {
 
 export async function claimAdminConfig(email: string, passwordHash: string): Promise<boolean> {
   if (isMongoConnected()) {
-    const existing = await AdminConfigModel.findOne({ key: 'primary' }).lean();
+    const existing = await getScopedModel(AdminConfigModel).findOne({ key: 'primary' }).lean();
     if (existing) return false;
     try {
-      await AdminConfigModel.create({ key: 'primary', email, passwordHash });
+      await getScopedModel(AdminConfigModel).create({ key: 'primary', email, passwordHash });
       return true;
     } catch {
       return false;
@@ -203,10 +203,10 @@ export async function claimAdminConfig(email: string, passwordHash: string): Pro
 // --- Single-Device Admin Session ---
 export async function getActiveAdminSession(): Promise<ActiveAdminSessionRecord | null> {
   if (isMongoConnected()) {
-    const doc = await AdminSessionModel.findOne({ key: 'primary' }).lean<ActiveAdminSessionRecord | null>();
+    const doc = await getScopedModel(AdminSessionModel).findOne({ key: 'primary' }).lean<ActiveAdminSessionRecord | null>();
     if (!doc) return null;
     if (doc.expiresAtMs <= Date.now()) {
-      await AdminSessionModel.deleteOne({ key: 'primary' });
+      await getScopedModel(AdminSessionModel).deleteOne({ key: 'primary' });
       return null;
     }
     return {
@@ -228,7 +228,7 @@ export async function setActiveAdminSession(
   record: ActiveAdminSessionRecord
 ): Promise<ActiveAdminSessionRecord> {
   if (isMongoConnected()) {
-    await AdminSessionModel.findOneAndUpdate(
+    await getScopedModel(AdminSessionModel).findOneAndUpdate(
       { key: 'primary' },
       { $set: { key: 'primary', ...record } },
       { upsert: true, returnDocument: 'after' }
@@ -242,9 +242,9 @@ export async function setActiveAdminSession(
 export async function clearActiveAdminSession(expectedSessionId?: string): Promise<void> {
   if (isMongoConnected()) {
     if (expectedSessionId) {
-      await AdminSessionModel.deleteOne({ key: 'primary', sessionId: expectedSessionId });
+      await getScopedModel(AdminSessionModel).deleteOne({ key: 'primary', sessionId: expectedSessionId });
     } else {
-      await AdminSessionModel.deleteOne({ key: 'primary' });
+      await getScopedModel(AdminSessionModel).deleteOne({ key: 'primary' });
     }
     return;
   }
@@ -256,7 +256,7 @@ export async function clearActiveAdminSession(expectedSessionId?: string): Promi
 // --- Jobs ---
 export async function listJobs(): Promise<JobRecord[]> {
   if (isMongoConnected()) {
-    const docs = await JobModel.find().sort({ createdAt: -1 }).lean();
+    const docs = await getScopedModel(JobModel).find().sort({ createdAt: -1 }).lean();
     return docs.map((d) => mapDoc<JobRecord>(d as unknown as Record<string, unknown>));
   }
   return [...memoryJobs];
@@ -265,7 +265,7 @@ export async function listJobs(): Promise<JobRecord[]> {
 export async function getJobById(id: string): Promise<JobRecord | null> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return null;
-    const doc = await JobModel.findById(id).lean();
+    const doc = await getScopedModel(JobModel).findById(id).lean();
     return doc ? mapDoc<JobRecord>(doc as unknown as Record<string, unknown>) : null;
   }
   return memoryJobs.find((j) => j.id === id) ?? null;
@@ -273,7 +273,7 @@ export async function getJobById(id: string): Promise<JobRecord | null> {
 
 export async function createJob(input: Omit<JobRecord, 'id' | 'createdAt'>): Promise<JobRecord> {
   if (isMongoConnected()) {
-    const created = await JobModel.create(input);
+    const created = await getScopedModel(JobModel).create(input);
     return mapDoc<JobRecord>(created.toObject() as unknown as Record<string, unknown>);
   }
   const record: JobRecord = {
@@ -291,7 +291,7 @@ export async function updateJob(
 ): Promise<JobRecord | null> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return null;
-    const updated = await JobModel.findByIdAndUpdate(id, { $set: input }, { returnDocument: 'after' }).lean();
+    const updated = await getScopedModel(JobModel).findByIdAndUpdate(id, { $set: input }, { returnDocument: 'after' }).lean();
     return updated ? mapDoc<JobRecord>(updated as unknown as Record<string, unknown>) : null;
   }
   const idx = memoryJobs.findIndex((j) => j.id === id);
@@ -303,7 +303,7 @@ export async function updateJob(
 export async function deleteJob(id: string): Promise<boolean> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return false;
-    const res = await JobModel.findByIdAndDelete(id);
+    const res = await getScopedModel(JobModel).findByIdAndDelete(id);
     return Boolean(res);
   }
   const idx = memoryJobs.findIndex((j) => j.id === id);
@@ -315,7 +315,7 @@ export async function deleteJob(id: string): Promise<boolean> {
 // --- Projects ---
 export async function listProjects(): Promise<ProjectRecord[]> {
   if (isMongoConnected()) {
-    const docs = await ProjectModel.find().sort({ createdAt: -1 }).lean();
+    const docs = await getScopedModel(ProjectModel).find().sort({ createdAt: -1 }).lean();
     return docs.map((d) => mapDoc<ProjectRecord>(d as unknown as Record<string, unknown>));
   }
   return [...memoryProjects];
@@ -325,7 +325,7 @@ export async function createProject(
   input: Omit<ProjectRecord, 'id' | 'createdAt'>
 ): Promise<ProjectRecord> {
   if (isMongoConnected()) {
-    const created = await ProjectModel.create(input);
+    const created = await getScopedModel(ProjectModel).create(input);
     return mapDoc<ProjectRecord>(created.toObject() as unknown as Record<string, unknown>);
   }
   const record: ProjectRecord = {
@@ -343,7 +343,7 @@ export async function updateProject(
 ): Promise<ProjectRecord | null> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return null;
-    const updated = await ProjectModel.findByIdAndUpdate(id, { $set: input }, { returnDocument: 'after' }).lean();
+    const updated = await getScopedModel(ProjectModel).findByIdAndUpdate(id, { $set: input }, { returnDocument: 'after' }).lean();
     return updated ? mapDoc<ProjectRecord>(updated as unknown as Record<string, unknown>) : null;
   }
   const idx = memoryProjects.findIndex((p) => p.id === id);
@@ -355,7 +355,7 @@ export async function updateProject(
 export async function deleteProject(id: string): Promise<boolean> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return false;
-    const res = await ProjectModel.findByIdAndDelete(id);
+    const res = await getScopedModel(ProjectModel).findByIdAndDelete(id);
     return Boolean(res);
   }
   const idx = memoryProjects.findIndex((p) => p.id === id);
@@ -367,7 +367,7 @@ export async function deleteProject(id: string): Promise<boolean> {
 // --- Applications ---
 export async function listApplications(): Promise<ApplicationRecord[]> {
   if (isMongoConnected()) {
-    const docs = await ApplicationModel.find().sort({ createdAt: -1 }).lean();
+    const docs = await getScopedModel(ApplicationModel).find().sort({ createdAt: -1 }).lean();
     return docs.map((d) => mapDoc<ApplicationRecord>(d as unknown as Record<string, unknown>));
   }
   return [...memoryApplications];
@@ -377,7 +377,7 @@ export async function createApplication(
   input: Omit<ApplicationRecord, 'id' | 'createdAt' | 'status'>
 ): Promise<ApplicationRecord> {
   if (isMongoConnected()) {
-    const created = await ApplicationModel.create({ ...input, status: 'new' });
+    const created = await getScopedModel(ApplicationModel).create({ ...input, status: 'new' });
     return mapDoc<ApplicationRecord>(created.toObject() as unknown as Record<string, unknown>);
   }
   const record: ApplicationRecord = {
@@ -396,7 +396,7 @@ export async function updateApplicationStatus(
 ): Promise<ApplicationRecord | null> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return null;
-    const updated = await ApplicationModel.findByIdAndUpdate(
+    const updated = await getScopedModel(ApplicationModel).findByIdAndUpdate(
       id,
       { $set: { status } },
       { returnDocument: 'after' }
@@ -412,7 +412,7 @@ export async function updateApplicationStatus(
 export async function deleteApplication(id: string): Promise<boolean> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return false;
-    const res = await ApplicationModel.findByIdAndDelete(id);
+    const res = await getScopedModel(ApplicationModel).findByIdAndDelete(id);
     return Boolean(res);
   }
   const idx = memoryApplications.findIndex((a) => a.id === id);
@@ -424,7 +424,7 @@ export async function deleteApplication(id: string): Promise<boolean> {
 // --- Contacts ---
 export async function listContacts(): Promise<ContactRecord[]> {
   if (isMongoConnected()) {
-    const docs = await ContactModel.find().sort({ createdAt: -1 }).lean();
+    const docs = await getScopedModel(ContactModel).find().sort({ createdAt: -1 }).lean();
     return docs.map((d) => mapDoc<ContactRecord>(d as unknown as Record<string, unknown>));
   }
   return [...memoryContacts];
@@ -434,7 +434,7 @@ export async function createContact(
   input: Omit<ContactRecord, 'id' | 'createdAt'>
 ): Promise<ContactRecord> {
   if (isMongoConnected()) {
-    const created = await ContactModel.create(input);
+    const created = await getScopedModel(ContactModel).create(input);
     return mapDoc<ContactRecord>(created.toObject() as unknown as Record<string, unknown>);
   }
   const record: ContactRecord = {
@@ -449,7 +449,7 @@ export async function createContact(
 export async function deleteContact(id: string): Promise<boolean> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return false;
-    const res = await ContactModel.findByIdAndDelete(id);
+    const res = await getScopedModel(ContactModel).findByIdAndDelete(id);
     return Boolean(res);
   }
   const idx = memoryContacts.findIndex((c) => c.id === id);
@@ -461,7 +461,7 @@ export async function deleteContact(id: string): Promise<boolean> {
 // --- Quotes ---
 export async function listQuotes(): Promise<QuoteRecord[]> {
   if (isMongoConnected()) {
-    const docs = await QuoteModel.find().sort({ createdAt: -1 }).lean();
+    const docs = await getScopedModel(QuoteModel).find().sort({ createdAt: -1 }).lean();
     return docs.map((d) => mapDoc<QuoteRecord>(d as unknown as Record<string, unknown>));
   }
   return [...memoryQuotes];
@@ -471,7 +471,7 @@ export async function createQuote(
   input: Omit<QuoteRecord, 'id' | 'createdAt'>
 ): Promise<QuoteRecord> {
   if (isMongoConnected()) {
-    const created = await QuoteModel.create(input);
+    const created = await getScopedModel(QuoteModel).create(input);
     return mapDoc<QuoteRecord>(created.toObject() as unknown as Record<string, unknown>);
   }
   const record: QuoteRecord = {
@@ -486,7 +486,7 @@ export async function createQuote(
 export async function deleteQuote(id: string): Promise<boolean> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return false;
-    const res = await QuoteModel.findByIdAndDelete(id);
+    const res = await getScopedModel(QuoteModel).findByIdAndDelete(id);
     return Boolean(res);
   }
   const idx = memoryQuotes.findIndex((q) => q.id === id);
@@ -498,7 +498,7 @@ export async function deleteQuote(id: string): Promise<boolean> {
 // --- Products ---
 export async function listProducts(): Promise<ProductRecord[]> {
   if (isMongoConnected()) {
-    const docs = await ProductModel.find().sort({ createdAt: -1 }).lean();
+    const docs = await getScopedModel(ProductModel).find().sort({ createdAt: -1 }).lean();
     return docs.map((d) => mapDoc<ProductRecord>(d as unknown as Record<string, unknown>));
   }
   return [...memoryProducts];
@@ -508,7 +508,7 @@ export async function createProduct(
   input: Omit<ProductRecord, 'id' | 'createdAt'>
 ): Promise<ProductRecord> {
   if (isMongoConnected()) {
-    const created = await ProductModel.create(input);
+    const created = await getScopedModel(ProductModel).create(input);
     return mapDoc<ProductRecord>(created.toObject() as unknown as Record<string, unknown>);
   }
   const record: ProductRecord = {
@@ -526,7 +526,7 @@ export async function updateProduct(
 ): Promise<ProductRecord | null> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return null;
-    const updated = await ProductModel.findByIdAndUpdate(id, { $set: input }, { returnDocument: 'after' }).lean();
+    const updated = await getScopedModel(ProductModel).findByIdAndUpdate(id, { $set: input }, { returnDocument: 'after' }).lean();
     return updated ? mapDoc<ProductRecord>(updated as unknown as Record<string, unknown>) : null;
   }
   const idx = memoryProducts.findIndex((p) => p.id === id);
@@ -538,7 +538,7 @@ export async function updateProduct(
 export async function deleteProduct(id: string): Promise<boolean> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return false;
-    const res = await ProductModel.findByIdAndDelete(id);
+    const res = await getScopedModel(ProductModel).findByIdAndDelete(id);
     return Boolean(res);
   }
   const idx = memoryProducts.findIndex((p) => p.id === id);
@@ -550,7 +550,7 @@ export async function deleteProduct(id: string): Promise<boolean> {
 // --- Services ---
 export async function listServices(): Promise<ServiceRecord[]> {
   if (isMongoConnected()) {
-    const docs = await ServiceModel.find().sort({ createdAt: -1 }).lean();
+    const docs = await getScopedModel(ServiceModel).find().sort({ createdAt: -1 }).lean();
     return docs.map((d) => mapDoc<ServiceRecord>(d as unknown as Record<string, unknown>));
   }
   return [...memoryServices];
@@ -560,7 +560,7 @@ export async function createService(
   input: Omit<ServiceRecord, 'id' | 'createdAt'>
 ): Promise<ServiceRecord> {
   if (isMongoConnected()) {
-    const created = await ServiceModel.create(input);
+    const created = await getScopedModel(ServiceModel).create(input);
     return mapDoc<ServiceRecord>(created.toObject() as unknown as Record<string, unknown>);
   }
   const record: ServiceRecord = {
@@ -578,7 +578,7 @@ export async function updateService(
 ): Promise<ServiceRecord | null> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return null;
-    const updated = await ServiceModel.findByIdAndUpdate(id, { $set: input }, { returnDocument: 'after' }).lean();
+    const updated = await getScopedModel(ServiceModel).findByIdAndUpdate(id, { $set: input }, { returnDocument: 'after' }).lean();
     return updated ? mapDoc<ServiceRecord>(updated as unknown as Record<string, unknown>) : null;
   }
   const idx = memoryServices.findIndex((s) => s.id === id);
@@ -590,7 +590,7 @@ export async function updateService(
 export async function deleteService(id: string): Promise<boolean> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return false;
-    const res = await ServiceModel.findByIdAndDelete(id);
+    const res = await getScopedModel(ServiceModel).findByIdAndDelete(id);
     return Boolean(res);
   }
   const idx = memoryServices.findIndex((s) => s.id === id);
@@ -602,7 +602,7 @@ export async function deleteService(id: string): Promise<boolean> {
 // --- Solutions ---
 export async function listSolutions(): Promise<SolutionRecord[]> {
   if (isMongoConnected()) {
-    const docs = await SolutionModel.find().sort({ createdAt: -1 }).lean();
+    const docs = await getScopedModel(SolutionModel).find().sort({ createdAt: -1 }).lean();
     return docs.map((d) => mapDoc<SolutionRecord>(d as unknown as Record<string, unknown>));
   }
   return [...memorySolutions];
@@ -612,7 +612,7 @@ export async function createSolution(
   input: Omit<SolutionRecord, 'id' | 'createdAt'>
 ): Promise<SolutionRecord> {
   if (isMongoConnected()) {
-    const created = await SolutionModel.create(input);
+    const created = await getScopedModel(SolutionModel).create(input);
     return mapDoc<SolutionRecord>(created.toObject() as unknown as Record<string, unknown>);
   }
   const record: SolutionRecord = {
@@ -630,7 +630,7 @@ export async function updateSolution(
 ): Promise<SolutionRecord | null> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return null;
-    const updated = await SolutionModel.findByIdAndUpdate(
+    const updated = await getScopedModel(SolutionModel).findByIdAndUpdate(
       id,
       { $set: input },
       { returnDocument: 'after' }
@@ -646,7 +646,7 @@ export async function updateSolution(
 export async function deleteSolution(id: string): Promise<boolean> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return false;
-    const res = await SolutionModel.findByIdAndDelete(id);
+    const res = await getScopedModel(SolutionModel).findByIdAndDelete(id);
     return Boolean(res);
   }
   const idx = memorySolutions.findIndex((s) => s.id === id);
@@ -658,7 +658,7 @@ export async function deleteSolution(id: string): Promise<boolean> {
 // --- Technologies ---
 export async function listTechnologies(): Promise<TechnologyRecord[]> {
   if (isMongoConnected()) {
-    const docs = await TechnologyModel.find().sort({ createdAt: -1 }).lean();
+    const docs = await getScopedModel(TechnologyModel).find().sort({ createdAt: -1 }).lean();
     return docs.map((d) => mapDoc<TechnologyRecord>(d as unknown as Record<string, unknown>));
   }
   return [...memoryTechnologies];
@@ -668,7 +668,7 @@ export async function createTechnology(
   input: Omit<TechnologyRecord, 'id' | 'createdAt'>
 ): Promise<TechnologyRecord> {
   if (isMongoConnected()) {
-    const created = await TechnologyModel.create(input);
+    const created = await getScopedModel(TechnologyModel).create(input);
     return mapDoc<TechnologyRecord>(created.toObject() as unknown as Record<string, unknown>);
   }
   const record: TechnologyRecord = {
@@ -686,7 +686,7 @@ export async function updateTechnology(
 ): Promise<TechnologyRecord | null> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return null;
-    const updated = await TechnologyModel.findByIdAndUpdate(
+    const updated = await getScopedModel(TechnologyModel).findByIdAndUpdate(
       id,
       { $set: input },
       { returnDocument: 'after' }
@@ -702,7 +702,7 @@ export async function updateTechnology(
 export async function deleteTechnology(id: string): Promise<boolean> {
   if (isMongoConnected()) {
     if (!isValidObjectId(id)) return false;
-    const res = await TechnologyModel.findByIdAndDelete(id);
+    const res = await getScopedModel(TechnologyModel).findByIdAndDelete(id);
     return Boolean(res);
   }
   const idx = memoryTechnologies.findIndex((t) => t.id === id);

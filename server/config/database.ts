@@ -1,9 +1,67 @@
 import mongoose from 'mongoose';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 let mongoConnected = false;
 let listenersAttached = false;
 let connectInFlight: Promise<boolean> | null = null;
 let lastMongoIssue = '';
+
+
+const requestDatabase =
+  new AsyncLocalStorage<mongoose.Connection>();
+
+let workerDatabaseMode = false;
+
+export function enableWorkerDatabaseMode(): void {
+  workerDatabaseMode = true;
+}
+
+export async function withWorkerDatabase<T>(
+  uri: string,
+  callback: () => Promise<T>
+): Promise<T> {
+  const connection = mongoose.createConnection(uri, {
+    serverSelectionTimeoutMS: 10000,
+    connectTimeoutMS: 10000,
+    maxPoolSize: 5,
+    autoIndex: false,
+    autoCreate: false,
+  });
+
+  try {
+    await connection.asPromise();
+
+    return await requestDatabase.run(
+      connection,
+      callback
+    );
+  } finally {
+    await connection.destroy().catch(() => {});
+  }
+}
+
+export function getScopedModel<
+  T extends mongoose.Model<any>
+>(model: T): T {
+  const connection = requestDatabase.getStore();
+
+  if (!connection) {
+    if (workerDatabaseMode) {
+      throw new Error('Missing Worker database context');
+    }
+
+    return model;
+  }
+
+  return (
+    connection.models[model.modelName] ||
+    connection.model(
+      model.modelName,
+      model.schema,
+      model.collection.name
+    )
+  ) as T;
+}
 
 function summarizeMongoError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
@@ -39,6 +97,9 @@ export async function connectDatabase(): Promise<boolean> {
     lastMongoIssue = '';
     return false;
   }
+  if (workerDatabaseMode) {
+  return isMongoConnected();
+}
 
   attachConnectionListeners();
 
@@ -70,7 +131,18 @@ export function getDatabaseIssue(): string {
 }
 
 export function isMongoConnected(): boolean {
-  return mongoConnected && mongoose.connection.readyState === 1;
+  const connection = requestDatabase.getStore();
+
+  if (workerDatabaseMode) {
+    if (!connection) {
+      throw new Error('Missing Worker database context');
+    }
+
+    return connection.readyState === 1;
+  }
+
+  return mongoConnected &&
+    mongoose.connection.readyState === 1;
 }
 
 export function isValidObjectId(id: string): boolean {
