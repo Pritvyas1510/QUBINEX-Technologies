@@ -1,19 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
-import { ConsultationSection } from '../components/home/ConsultationSection';
-import { CoreStackSection } from '../components/home/CoreStackSection';
-import { HeroSection } from '../components/home/HeroSection';
-import { ProductsPreviewSection } from '../components/home/ProductsPreviewSection';
-import { ProjectsPreviewSection } from '../components/home/ProjectsPreviewSection';
-import { ServicesPreviewSection } from '../components/home/ServicesPreviewSection';
-import { useGsapPageAnimations } from '../lib/animations';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
+import { useEffect, useRef, useState } from "react";
+import { ConsultationSection } from "../components/home/ConsultationSection";
+import { CoreStackSection } from "../components/home/CoreStackSection";
+import { HeroSection } from "../components/home/HeroSection";
+import { ProductsPreviewSection } from "../components/home/ProductsPreviewSection";
+import { ProjectsPreviewSection } from "../components/home/ProjectsPreviewSection";
+import { ServicesPreviewSection } from "../components/home/ServicesPreviewSection";
+import { useGsapPageAnimations } from "../lib/animations";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
 import {
   loadJobsThunk,
   loadProductsThunk,
   loadProjectsThunk,
   loadServicesThunk,
-} from '../store/slices/catalogSlice';
-import type { NavigateFn } from '../types';
+} from "../store/slices/catalogSlice";
+import type { NavigateFn } from "../types";
 
 interface HomePageProps {
   onNavigate: NavigateFn;
@@ -24,9 +24,11 @@ export function HomePage({ onNavigate }: HomePageProps) {
   const dispatch = useAppDispatch();
 
   const { services, products, projects, jobs, loading } = useAppSelector(
-    (state) => state.catalog
+    (state) => state.catalog,
   );
-  const [selectedService, setSelectedService] = useState<string | undefined>(undefined);
+  const [selectedService, setSelectedService] = useState<string | undefined>(
+    undefined,
+  );
 
   useEffect(() => {
     void dispatch(loadServicesThunk());
@@ -47,9 +49,9 @@ export function HomePage({ onNavigate }: HomePageProps) {
 
   const handleInquireService = (serviceTitle: string) => {
     setSelectedService(serviceTitle);
-    const el = document.getElementById('contact');
+    const el = document.getElementById("contact");
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   };
 
@@ -69,7 +71,10 @@ export function HomePage({ onNavigate }: HomePageProps) {
       />
       <ProductsPreviewSection products={products} onNavigate={onNavigate} />
       <ProjectsPreviewSection projects={projects} onNavigate={onNavigate} />
-      <ConsultationSection services={services} selectedService={selectedService} />
+      <ConsultationSection
+        services={services}
+        selectedService={selectedService}
+      />
     </div>
   );
 }

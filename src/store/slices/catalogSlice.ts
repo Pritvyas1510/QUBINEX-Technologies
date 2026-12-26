@@ -1,5 +1,7 @@
+
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import axios from 'axios';
+
 import type {
   JobItem,
   ProductItem,
@@ -16,6 +18,7 @@ interface CatalogState {
   services: ServiceItem[];
   solutions: SolutionItem[];
   technologies: TechnologyItem[];
+
   loading: {
     jobs: boolean;
     projects: boolean;
@@ -24,6 +27,7 @@ interface CatalogState {
     solutions: boolean;
     technologies: boolean;
   };
+
   fetchedAt: {
     jobs: number | null;
     projects: number | null;
@@ -41,6 +45,7 @@ const initialState: CatalogState = {
   services: [],
   solutions: [],
   technologies: [],
+
   loading: {
     jobs: false,
     projects: false,
@@ -49,6 +54,7 @@ const initialState: CatalogState = {
     solutions: false,
     technologies: false,
   },
+
   fetchedAt: {
     jobs: null,
     projects: null,
@@ -59,41 +65,117 @@ const initialState: CatalogState = {
   },
 };
 
-const publicClient = axios.create({ baseURL: '/api' });
-
-export const loadJobsThunk = createAsyncThunk('catalog/loadJobs', async () => {
-  const { data } = await publicClient.get<{ jobs: JobItem[] }>('/jobs');
-  return data.jobs;
+// Public Axios API client
+const publicClient = axios.create({
+  baseURL: '/api',
+  timeout: 15000,
+  headers: {
+    Accept: 'application/json',
+  },
 });
 
-export const loadProjectsThunk = createAsyncThunk('catalog/loadProjects', async () => {
-  const { data } = await publicClient.get<{ projects: ProjectItem[] }>('/projects');
-  return data.projects;
-});
+// Validate API responses before updating Redux
+function validateArray<T>(
+  value: unknown,
+  endpoint: string
+): T[] {
+  if (!Array.isArray(value)) {
+    console.error(
+      `[QUBINEX API] Invalid response from ${endpoint}`
+    );
 
-export const loadProductsThunk = createAsyncThunk('catalog/loadProducts', async () => {
-  const { data } = await publicClient.get<{ products: ProductItem[] }>('/products');
-  return data.products;
-});
+    throw new Error(
+      `Expected an array from ${endpoint}`
+    );
+  }
 
-export const loadServicesThunk = createAsyncThunk('catalog/loadServices', async () => {
-  const { data } = await publicClient.get<{ services: ServiceItem[] }>('/services');
-  return data.services;
-});
+  return value as T[];
+}
 
-export const loadSolutionsThunk = createAsyncThunk('catalog/loadSolutions', async () => {
-  const { data } = await publicClient.get<{ solutions: SolutionItem[] }>('/solutions');
-  return data.solutions;
-});
+// Jobs
+export const loadJobsThunk = createAsyncThunk(
+  'catalog/loadJobs',
+  async () => {
+    const { data } = await publicClient.get('/jobs');
 
-export const loadTechnologiesThunk = createAsyncThunk('catalog/loadTechnologies', async () => {
-  const { data } = await publicClient.get<{ technologies: TechnologyItem[] }>('/technologies');
-  return data.technologies;
-});
+    return validateArray<JobItem>(
+      data?.jobs,
+      '/jobs'
+    );
+  }
+);
 
+// Projects
+export const loadProjectsThunk = createAsyncThunk(
+  'catalog/loadProjects',
+  async () => {
+    const { data } = await publicClient.get('/projects');
+
+    return validateArray<ProjectItem>(
+      data?.projects,
+      '/projects'
+    );
+  }
+);
+
+// Products
+export const loadProductsThunk = createAsyncThunk(
+  'catalog/loadProducts',
+  async () => {
+    const { data } = await publicClient.get('/products');
+
+    return validateArray<ProductItem>(
+      data?.products,
+      '/products'
+    );
+  }
+);
+
+// Services
+export const loadServicesThunk = createAsyncThunk(
+  'catalog/loadServices',
+  async () => {
+    const { data } = await publicClient.get('/services');
+
+    return validateArray<ServiceItem>(
+      data?.services,
+      '/services'
+    );
+  }
+);
+
+// Solutions
+export const loadSolutionsThunk = createAsyncThunk(
+  'catalog/loadSolutions',
+  async () => {
+    const { data } = await publicClient.get('/solutions');
+
+    return validateArray<SolutionItem>(
+      data?.solutions,
+      '/solutions'
+    );
+  }
+);
+
+// Technologies
+export const loadTechnologiesThunk = createAsyncThunk(
+  'catalog/loadTechnologies',
+  async () => {
+    const { data } = await publicClient.get('/technologies');
+
+    return validateArray<TechnologyItem>(
+      data?.technologies,
+      '/technologies'
+    );
+  }
+);
+
+// Catalog Slice
 const catalogSlice = createSlice({
   name: 'catalog',
+
   initialState,
+
   reducers: {
     invalidateCatalog(state) {
       state.fetchedAt = {
@@ -106,8 +188,11 @@ const catalogSlice = createSlice({
       };
     },
   },
+
   extraReducers: (builder) => {
     builder
+
+      // Jobs
       .addCase(loadJobsThunk.pending, (state) => {
         state.loading.jobs = true;
       })
@@ -119,6 +204,8 @@ const catalogSlice = createSlice({
       .addCase(loadJobsThunk.rejected, (state) => {
         state.loading.jobs = false;
       })
+
+      // Projects
       .addCase(loadProjectsThunk.pending, (state) => {
         state.loading.projects = true;
       })
@@ -130,6 +217,8 @@ const catalogSlice = createSlice({
       .addCase(loadProjectsThunk.rejected, (state) => {
         state.loading.projects = false;
       })
+
+      // Products
       .addCase(loadProductsThunk.pending, (state) => {
         state.loading.products = true;
       })
@@ -141,6 +230,8 @@ const catalogSlice = createSlice({
       .addCase(loadProductsThunk.rejected, (state) => {
         state.loading.products = false;
       })
+
+      // Services
       .addCase(loadServicesThunk.pending, (state) => {
         state.loading.services = true;
       })
@@ -152,6 +243,8 @@ const catalogSlice = createSlice({
       .addCase(loadServicesThunk.rejected, (state) => {
         state.loading.services = false;
       })
+
+      // Solutions
       .addCase(loadSolutionsThunk.pending, (state) => {
         state.loading.solutions = true;
       })
@@ -163,6 +256,8 @@ const catalogSlice = createSlice({
       .addCase(loadSolutionsThunk.rejected, (state) => {
         state.loading.solutions = false;
       })
+
+      // Technologies
       .addCase(loadTechnologiesThunk.pending, (state) => {
         state.loading.technologies = true;
       })
@@ -178,4 +273,5 @@ const catalogSlice = createSlice({
 });
 
 export const { invalidateCatalog } = catalogSlice.actions;
+
 export default catalogSlice.reducer;
