@@ -1,0 +1,495 @@
+
+/* ========================================
+   QUBINEX - ANIMATED LIGHT THEME 404
+======================================== */
+
+.q404-page {
+  isolation: isolate;
+  background: radial-gradient(
+    ellipse at center,
+    #eaf2ff 0%,
+    #f8faff 55%,
+    #ffffff 100%
+  );
+}
+
+/* Animated Digital Grid */
+
+.q404-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  background-image:
+    linear-gradient(
+      rgba(37, 99, 235, 0.12) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      rgba(37, 99, 235, 0.12) 1px,
+      transparent 1px
+    );
+
+  background-size: 40px 40px;
+
+  mask-image: radial-gradient(
+    ellipse at center,
+    black 20%,
+    transparent 85%
+  );
+
+  animation: q404-grid-move 8s linear infinite;
+}
+
+@keyframes q404-grid-move {
+  from {
+    background-position: 0 0;
+  }
+
+  to {
+    background-position: 40px 40px;
+  }
+}
+
+/* Background Glowing Effects */
+
+.q404-glow {
+  position: absolute;
+  width: 450px;
+  height: 450px;
+  border-radius: 50%;
+  filter: blur(100px);
+  pointer-events: none;
+  animation: q404-glow-pulse 5s ease-in-out infinite;
+}
+
+.q404-glow-left {
+  top: -100px;
+  left: -100px;
+  background: rgba(59, 130, 246, 0.18);
+}
+
+.q404-glow-right {
+  bottom: -100px;
+  right: -100px;
+  background: rgba(6, 182, 212, 0.15);
+  animation-delay: 2s;
+}
+
+@keyframes q404-glow-pulse {
+  0%, 100% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+/* Floating Digital Particles */
+
+.q404-particle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3b82f6;
+
+  box-shadow: 0 0 12px
+    rgba(37, 99, 235, 0.5);
+
+  animation: q404-particle-float
+    4s ease-in-out infinite;
+}
+
+@keyframes q404-particle-float {
+  0%, 100% {
+    opacity: 0.3;
+    transform: translateY(0) scale(1);
+  }
+
+  50% {
+    opacity: 0.9;
+    transform: translateY(-35px) scale(1.4);
+  }
+}
+
+/* Error Number Container */
+
+.q404-number-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  min-height: 240px;
+}
+
+/* Animated 404 Number */
+
+.q404-number {
+  position: relative;
+  z-index: 2;
+
+  background: linear-gradient(
+    180deg,
+    #60a5fa,
+    #2563eb,
+    #1e40af
+  );
+
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+
+  filter: drop-shadow(
+    0 10px 20px rgba(37, 99, 235, 0.25)
+  );
+
+  animation: q404-number-float
+    3s ease-in-out infinite;
+}
+
+@keyframes q404-number-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-18px);
+  }
+}
+
+/* Rotating Technology Rings */
+
+.q404-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.q404-ring-outer {
+  width: 350px;
+  height: 350px;
+
+  border: 2px dashed
+    rgba(37, 99, 235, 0.30);
+
+  animation: q404-rotate
+    15s linear infinite;
+}
+
+.q404-ring-inner {
+  width: 290px;
+  height: 290px;
+
+  border: 2px solid #bfdbfe;
+  border-top-color: #2563eb;
+  border-bottom-color: #38bdf8;
+
+  animation: q404-rotate
+    8s linear infinite reverse;
+}
+
+/* Glowing Orb on Rotating Ring */
+
+.q404-ring-outer::before {
+  content: '';
+  position: absolute;
+  top: 15%;
+  left: 10%;
+
+  width: 10px;
+  height: 10px;
+
+  background: #2563eb;
+  border-radius: 50%;
+
+  box-shadow:
+    0 0 10px #3b82f6,
+    0 0 20px #93c5fd;
+}
+
+@keyframes q404-rotate {
+  from {
+    transform:
+      translate(-50%, -50%)
+      rotate(0deg);
+  }
+
+  to {
+    transform:
+      translate(-50%, -50%)
+      rotate(360deg);
+  }
+}
+
+/* Futuristic Corner Decorations */
+
+.q404-corner {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+
+  border-color: rgba(37, 99, 235, 0.4);
+  border-style: solid;
+  border-width: 0;
+
+  animation: q404-corner-pulse
+    3s ease-in-out infinite;
+}
+
+.q404-top-left {
+  top: 0;
+  left: 0;
+  border-top-width: 2px;
+  border-left-width: 2px;
+}
+
+.q404-top-right {
+  top: 0;
+  right: 0;
+  border-top-width: 2px;
+  border-right-width: 2px;
+}
+
+.q404-bottom-left {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+}
+
+.q404-bottom-right {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+}
+
+@keyframes q404-corner-pulse {
+  0%, 100% {
+    opacity: 0.4;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Animated Digital Scanner */
+
+.q404-scan {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+
+  width: 100%;
+  height: 2px;
+
+  pointer-events: none;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #60a5fa,
+    #2563eb,
+    #60a5fa,
+    transparent
+  );
+
+  box-shadow: 0 0 12px
+    rgba(37, 99, 235, 0.5);
+
+  animation: q404-scan-move
+    3s linear infinite;
+}
+
+@keyframes q404-scan-move {
+  0% {
+    top: 0;
+    opacity: 0;
+  }
+
+  15%, 85% {
+    opacity: 0.8;
+  }
+
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+/* Content Entrance Animation */
+
+.q404-enter {
+  animation: q404-fade-up
+    0.8s ease-out both;
+}
+
+.q404-delay-1 {
+  animation-delay: 0.15s;
+}
+
+.q404-delay-2 {
+  animation-delay: 0.3s;
+}
+
+.q404-delay-3 {
+  animation-delay: 0.45s;
+}
+
+.q404-delay-4 {
+  animation-delay: 0.6s;
+}
+
+@keyframes q404-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Premium Button Animation */
+
+.q404-primary-btn {
+  box-shadow: 0 5px 18px
+    rgba(37, 99, 235, 0.25);
+}
+
+.q404-primary-btn:hover {
+  box-shadow: 0 8px 30px
+    rgba(37, 99, 235, 0.4);
+}
+
+.q404-primary-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+
+  width: 60%;
+  height: 100%;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.35),
+    transparent
+  );
+
+  transform: skewX(-20deg);
+  pointer-events: none;
+
+  animation: q404-button-shine
+    4s ease-in-out infinite;
+}
+
+@keyframes q404-button-shine {
+  0%, 60% {
+    left: -100%;
+  }
+
+  100% {
+    left: 150%;
+  }
+}
+
+/* Animated Footer Divider */
+
+.q404-divider {
+  position: relative;
+  height: 1px;
+  overflow: hidden;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #bfdbfe,
+    transparent
+  );
+}
+
+.q404-divider::after {
+  content: '';
+  position: absolute;
+
+  width: 100px;
+  height: 100%;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #2563eb,
+    transparent
+  );
+
+  animation: q404-divider-move
+    3s linear infinite;
+}
+
+@keyframes q404-divider-move {
+  from {
+    left: -100px;
+  }
+
+  to {
+    left: 100%;
+  }
+}
+
+/* Mobile Responsive Design */
+
+@media (max-width: 640px) {
+
+  .q404-number-wrapper {
+    min-height: 170px;
+  }
+
+  .q404-ring-outer {
+    width: 220px;
+    height: 220px;
+  }
+
+  .q404-ring-inner {
+    width: 180px;
+    height: 180px;
+  }
+
+  .q404-glow {
+    width: 250px;
+    height: 250px;
+    filter: blur(80px);
+  }
+
+  .q404-corner {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .q404-page *,
+  .q404-page *::before,
+  .q404-page *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .q404-ring {
+    transform: translate(-50%, -50%);
+  }
+}

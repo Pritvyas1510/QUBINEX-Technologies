@@ -1,0 +1,315 @@
+
+/* ==========================================
+   QUBINEX TECHNOLOGIES
+   HYPER ORBIT ANIMATED LOADER
+========================================== */
+
+.loader-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+
+  background: radial-gradient(
+    ellipse at center,
+    #eaf3ff 0%,
+    #f8faff 40%,
+    #ffffff 75%
+  );
+}
+
+.loader-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+}
+
+.loader-inline {
+  position: relative;
+  width: 100%;
+  min-height: 250px;
+}
+
+/* Main Loader Wrapper */
+
+.loader-wrapper {
+  position: relative;
+
+  width: 160px;
+  height: 160px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==========================================
+   DUAL GRADIENT ROTATING ARCS
+========================================== */
+
+.loader-circle {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+
+  background: conic-gradient(
+    from 0deg,
+    transparent 0%,
+    transparent 15%,
+    #93c5fd 35%,
+    #2563eb 48%,
+    transparent 50%,
+    transparent 65%,
+    #38bdf8 85%,
+    #003c9c 98%,
+    transparent 100%
+  );
+
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 5px),
+    #000 calc(100% - 4px)
+  );
+
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 5px),
+    #000 calc(100% - 4px)
+  );
+
+  animation: qubinex-spin
+    0.9s linear infinite;
+}
+
+/* ==========================================
+   DASHED TECHNOLOGY RING
+========================================== */
+
+.loader-dashed-circle {
+  position: absolute;
+  inset: 12px;
+
+  border: 2px dashed #60a5fa;
+  border-radius: 50%;
+
+  opacity: 0.75;
+
+  animation: qubinex-spin
+    4s linear infinite reverse;
+}
+
+/* ==========================================
+   INNER REVERSE ROTATING RING
+========================================== */
+
+.loader-inner-circle {
+  position: absolute;
+  inset: 23px;
+
+  border: 2px solid transparent;
+  border-top-color: #2563eb;
+  border-bottom-color: #38bdf8;
+
+  border-radius: 50%;
+
+  animation: qubinex-spin
+    1.8s linear infinite reverse;
+}
+
+/* ==========================================
+   DUAL GLOWING ORBIT PARTICLES
+========================================== */
+
+.loader-orbit {
+  position: absolute;
+  inset: 0;
+
+  border-radius: 50%;
+
+  animation: qubinex-spin
+    0.9s linear infinite;
+}
+
+.loader-orbit::before,
+.loader-orbit::after {
+  content: '';
+
+  position: absolute;
+  left: 50%;
+
+  width: 8px;
+  height: 8px;
+
+  transform: translateX(-50%);
+
+  border-radius: 50%;
+  background: #2563eb;
+
+  box-shadow:
+    0 0 5px #2563eb,
+    0 0 10px #3b82f6,
+    0 0 20px #38bdf8;
+}
+
+.loader-orbit::before {
+  top: 0;
+}
+
+.loader-orbit::after {
+  bottom: 0;
+  background: #38bdf8;
+}
+
+/* ==========================================
+   EXPANDING ENERGY RIPPLE WAVES
+========================================== */
+
+.loader-pulse {
+  position: absolute;
+  inset: 0;
+
+  border: 1px solid #60a5fa;
+  border-radius: 50%;
+
+  pointer-events: none;
+
+  animation: qubinex-pulse
+    2s ease-out infinite;
+}
+
+.loader-pulse-1 {
+  animation-delay: 0s;
+}
+
+.loader-pulse-2 {
+  animation-delay: 1s;
+}
+
+/* ==========================================
+   PULSATING BLUE ENERGY GLOW
+========================================== */
+
+.loader-glow {
+  position: absolute;
+  inset: 30px;
+
+  border-radius: 50%;
+  background: #93c5fd;
+
+  filter: blur(25px);
+
+  animation: qubinex-glow
+    1.8s ease-in-out infinite;
+}
+
+/* ==========================================
+   ORIGINAL COMPANY LOGO
+========================================== */
+
+.loader-image {
+  position: relative;
+  z-index: 5;
+
+  width: 78px;
+  height: 78px;
+
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+
+  filter: drop-shadow(
+    0 4px 10px rgba(37, 99, 235, 0.18)
+  );
+}
+
+/* ==========================================
+   ANIMATION KEYFRAMES
+========================================== */
+
+/* Continuous Rotation */
+
+@keyframes qubinex-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Expanding Ripple */
+
+@keyframes qubinex-pulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.7;
+  }
+
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+/* Pulsating Glow */
+
+@keyframes qubinex-glow {
+  0%, 100% {
+    opacity: 0.15;
+    transform: scale(0.85);
+  }
+
+  50% {
+    opacity: 0.6;
+    transform: scale(1.15);
+  }
+}
+
+/* ==========================================
+   MOBILE RESPONSIVE
+========================================== */
+
+@media (max-width: 640px) {
+  .loader-wrapper {
+    width: 125px;
+    height: 125px;
+  }
+
+  .loader-image {
+    width: 60px;
+    height: 60px;
+  }
+
+  .loader-dashed-circle {
+    inset: 9px;
+  }
+
+  .loader-inner-circle {
+    inset: 18px;
+  }
+
+  .loader-glow {
+    inset: 20px;
+  }
+}
+
+/* ==========================================
+   ACCESSIBILITY
+========================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .loader-circle,
+  .loader-dashed-circle,
+  .loader-inner-circle,
+  .loader-orbit,
+  .loader-pulse,
+  .loader-glow {
+    animation: none !important;
+  }
+
+  .loader-pulse {
+    display: none;
+  }
+}
