@@ -105,8 +105,31 @@ async function sendMailSafe(params: {
     }
     const result = await getTransporter().sendMail(message);
     return Array.isArray(result.accepted) && result.accepted.length > 0;
-  } catch {
-    console.warn('Email delivery failed; check provider credentials and runtime logs.');
+  } catch (error: unknown) {
+    // Log diagnostic metadata only. Never log credentials or raw provider errors.
+    const err = error && typeof error === 'object'
+      ? error as { code?: unknown; responseCode?: unknown; message?: unknown }
+      : {};
+    const message = typeof err.message === 'string' ? err.message : '';
+    const code = typeof err.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(err.code)
+      ? err.code : 'UNKNOWN';
+    const responseCode = typeof err.responseCode === 'number' && Number.isInteger(err.responseCode)
+      ? err.responseCode : null;
+
+    console.error('Email delivery failed:', {
+      provider: mode,
+      code,
+      responseCode,
+      category: /not implemented|not supported|unsupported/i.test(message)
+        ? 'Unsupported runtime feature'
+        : /timeout|timed out/i.test(message)
+          ? 'Connection timeout'
+          : /auth|credentials/i.test(message)
+            ? 'Authentication'
+            : /tls|ssl|certificate/i.test(message)
+              ? 'TLS'
+              : 'Other connection/provider error',
+    });
     return false;
   }
 }
