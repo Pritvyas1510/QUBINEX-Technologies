@@ -7,6 +7,7 @@ import {
   withWorkerDatabase,
 } from './server/config/database.ts';
 
+import { handleApiErrors } from './server/middleware/apiErrors.ts';
 import { handleUploadErrors } from './server/middleware/uploadMiddleware.ts';
 
 import adminRoutes from './server/routes/adminRoutes.ts';
@@ -41,6 +42,7 @@ app.use('/api', publicRoutes);
 
 // Upload error handling
 app.use(handleUploadErrors);
+  app.use(handleApiErrors);
 
 // Unknown API endpoint
 app.use('/api', (_req, res) => {

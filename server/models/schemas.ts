@@ -75,6 +75,9 @@ const quoteSchema = new Schema(
     email: { type: String, required: true, trim: true },
     serviceCategory: { type: String, required: true, trim: true },
     budgetRange: { type: String, required: true, trim: true },
+    countryCode: { type: String, default: '', trim: true },
+    country: { type: String, default: '', trim: true },
+    currency: { type: String, default: '', trim: true },
     timeline: { type: String, required: true, trim: true },
     requirements: { type: String, required: true, trim: true },
   },
@@ -190,3 +193,16 @@ export const AdminConfigModel =
   mongoose.models.AdminConfig || mongoose.model('AdminConfig', adminConfigSchema);
 export const AdminSessionModel =
   mongoose.models.AdminSession || mongoose.model('AdminSession', adminSessionSchema);
+
+// Shared by every Worker instance; MongoDB's _id index enforces one record per email.
+const careerOtpSchema = new Schema({
+  _id: { type: String, required: true },
+  hash: { type: String, required: true },
+  expiresAt: { type: Date, required: true, expires: 0 },
+  lastSentAt: { type: Number, required: true },
+  windowStart: { type: Number, required: true },
+  sends: { type: Number, required: true },
+  attempts: { type: Number, required: true },
+  consumed: { type: Boolean, required: true },
+}, { versionKey: false });
+export const CareerOtpModel = mongoose.models.CareerOtp || mongoose.model('CareerOtp', careerOtpSchema);

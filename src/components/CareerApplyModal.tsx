@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type PointerEvent } from 'react';
-import { sendApplicationOtp, submitApplication, verifyApplicationOtp } from '../lib/api';
+import { createPortal } from 'react-dom';
+import { ApiError, sendApplicationOtp, submitApplication, verifyApplicationOtp } from '../lib/api';
 import { useAppDispatch } from '../store/hooks';
 import { addToast } from '../store/slices/toastSlice';
 import type { JobItem } from '../types';
@@ -27,6 +28,10 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [emailVerified, setEmailVerified] = useState(false);
   const [emailVerificationToken, setEmailVerificationToken] = useState('');
+  const [verificationExpiresAt, setVerificationExpiresAt] = useState(0);
+  const [otpError, setOtpError] = useState('');
+  const [otpNotice, setOtpNotice] = useState('');
+  const otpInputRef = useRef<HTMLInputElement>(null);
 
   const [phone, setPhone] = useState('');
   const [linkedinUrl, setLinkedinUrl] = useState('');
@@ -62,20 +67,33 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
 
   const isEmailFormatValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
+  useEffect(() => {
+    if (!emailVerified || !verificationExpiresAt) return;
+    const timer = window.setTimeout(() => {
+      setEmailVerified(false); setEmailVerificationToken(''); setOtpSent(false); setOtpCode('');
+      setOtpError('Verification expired. Please request a new code.');
+    }, Math.max(0, verificationExpiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [emailVerified, verificationExpiresAt]);
+
   const handleSendOtp = async () => {
+    if (otpSending || otpVerifying || otpCooldown > 0) return;
     const normalized = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
       const msg = 'Please enter a valid email address first.';
-      setError(msg);
+      setOtpError(msg);
       dispatch(addToast({ type: 'warning', title: 'Invalid Email', message: msg }));
       return;
     }
-    setError('');
+    setOtpError('');
     setOtpSending(true);
     try {
       const res = await sendApplicationOtp(normalized);
       setOtpSent(true);
-      setOtpCooldown(60);
+      setOtpCode('');
+      setOtpCooldown(45);
+      setOtpNotice(res.message || 'Check your inbox and spam folder for the six-digit code.');
+      window.setTimeout(() => otpInputRef.current?.focus(), 0);
       dispatch(
         addToast({
           type: 'info',
@@ -85,7 +103,8 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to send verification code.';
-      setError(msg);
+      setOtpError(msg);
+      if (err instanceof ApiError && typeof err.data?.retryAfterSeconds === 'number') setOtpCooldown(err.data.retryAfterSeconds);
       dispatch(addToast({ type: 'error', title: 'OTP Send Failed', message: msg }));
     } finally {
       setOtpSending(false);
@@ -93,20 +112,23 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
   };
 
   const handleVerifyOtp = async () => {
+    if (otpSending || otpVerifying) return;
     const normalized = email.trim().toLowerCase();
     const cleanedOtp = otpCode.replace(/\D/g, '').slice(0, 6);
     if (cleanedOtp.length !== 6) {
       const msg = 'Please enter the 6-digit numeric verification code.';
-      setError(msg);
+      setOtpError(msg);
       dispatch(addToast({ type: 'warning', title: 'Incomplete Code', message: msg }));
       return;
     }
-    setError('');
+    setOtpError('');
     setOtpVerifying(true);
     try {
       const res = await verifyApplicationOtp(normalized, cleanedOtp);
       setEmailVerified(true);
       setEmailVerificationToken(res.emailVerificationToken);
+      setVerificationExpiresAt(res.expiresAt);
+      setOtpNotice('');
       setEmail(res.email);
       dispatch(
         addToast({
@@ -117,7 +139,7 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Verification failed.';
-      setError(msg);
+      setOtpError(msg);
       dispatch(addToast({ type: 'error', title: 'Invalid OTP', message: msg }));
     } finally {
       setOtpVerifying(false);
@@ -127,25 +149,35 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
   const handleResetEmail = () => {
     setEmailVerified(false);
     setEmailVerificationToken('');
+    setVerificationExpiresAt(0);
+    setOtpNotice('');
     setOtpSent(false);
     setOtpCode('');
-    setError('');
+    setOtpError('');
   };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !submitting && !otpSending && !otpVerifying) onClose();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, submitting, otpSending, otpVerifying]);
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, []);
 
   useEffect(() => {
     return () => {
       if (photoPreview) URL.revokeObjectURL(photoPreview);
-      if (signatureUploadPreview) URL.revokeObjectURL(signatureUploadPreview);
     };
-  }, [photoPreview, signatureUploadPreview]);
+  }, [photoPreview]);
+  useEffect(() => () => {
+    if (signatureUploadPreview) URL.revokeObjectURL(signatureUploadPreview);
+  }, [signatureUploadPreview]);
 
   const initCanvasContext = () => {
     const canvas = canvasRef.current;
@@ -222,7 +254,6 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
       setError('Photo must be 5 MB or smaller.');
       return;
     }
-    if (photoPreview) URL.revokeObjectURL(photoPreview);
     setError('');
     setPhotoFile(file);
     setPhotoPreview(URL.createObjectURL(file));
@@ -235,7 +266,6 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
       setError('Signature image must be 5 MB or smaller.');
       return;
     }
-    if (signatureUploadPreview) URL.revokeObjectURL(signatureUploadPreview);
     setError('');
     setSignatureUploadFile(file);
     setSignatureUploadPreview(URL.createObjectURL(file));
@@ -266,7 +296,22 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting || otpSending || otpVerifying) return;
     setError('');
+    const fail = (message: string) => {
+      setError(message);
+      dispatch(addToast({ type: 'warning', title: 'Check Application', message }));
+    };
+    const validUrl = (value: string) => {
+      try { return ['http:', 'https:'].includes(new URL(value.trim()).protocol); } catch { return false; }
+    };
+    if (!fullName.trim() || !phone.trim() || !isEmailFormatValid) return fail('Enter your full name, valid email and phone number.');
+    if (!validUrl(linkedinUrl)) return fail('Enter a valid LinkedIn URL beginning with https://.');
+    if (portfolioUrl.trim() && !validUrl(portfolioUrl)) return fail('Enter a valid portfolio URL beginning with https://.');
+    if (!emailVerified || !emailVerificationToken || verificationExpiresAt <= Date.now()) {
+      handleResetEmail();
+      return fail('Verify your email with a new OTP before submitting.');
+    }
 
     if (!emailVerified || !emailVerificationToken) {
       const msg = 'Please verify your email address with the OTP code before submitting.';
@@ -347,16 +392,18 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
     }
   };
 
-  return (
+  const busy = submitting || otpSending || otpVerifying;
+  const close = () => { if (!busy) onClose(); };
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="apply-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-brand-navy/65 backdrop-blur-xs"
-      onClick={onClose}
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-brand-navy/65 backdrop-blur-xs"
+      onClick={close}
     >
       <div
-        className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-xl p-6 lg:p-8 flex flex-col gap-6"
+        className="w-full max-w-3xl max-h-[90dvh] overflow-y-auto rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-xl p-6 lg:p-8 flex flex-col gap-6"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -374,7 +421,7 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
           <button
             type="button"
             aria-label="Close application modal"
-            onClick={onClose}
+            onClick={close}
             className="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container shrink-0 cursor-pointer"
           >
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
@@ -395,18 +442,18 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
             </h3>
             <p className="font-body text-body-md text-light-on-surface-variant max-w-md">
               Thank you for applying for <strong>{successInfo.jobTitle}</strong>. Your verified email, resume, profile details, and digital signature have been saved securely. Our hiring team will review your profile and connect with you shortly.
-              {successInfo.emailSent ? ' A confirmation email has been sent to your inbox.' : ''}
+              {successInfo.emailSent ? ' A confirmation email has been sent to your inbox.' : ' Your application was saved, but the confirmation email could not be sent.'}
             </p>
             <button
               type="button"
-              onClick={onClose}
+              onClick={close}
               className="mt-2 inline-flex items-center justify-center px-6 py-2.5 rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container cursor-pointer"
             >
               Back to Careers
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+          <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
             {job.summary && (
               <div className="p-4 rounded-md bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant font-body text-body-sm flex flex-col gap-1.5">
                 <p>{job.summary}</p>
@@ -450,11 +497,12 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
                   <input
                     type="email"
                     required
-                    disabled={emailVerified}
+                    disabled={emailVerified || busy}
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
-                      if (otpSent) setOtpSent(false);
+                      handleResetEmail();
+                      setOtpCooldown(0);
                     }}
                     placeholder="you@domain.com"
                     className="flex-1 min-w-0 rounded bg-light-surface-container-lowest text-light-on-surface font-body text-body-md disabled:bg-light-surface-container-low disabled:text-light-on-surface-variant"
@@ -463,6 +511,7 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
                     <button
                       type="button"
                       onClick={handleResetEmail}
+                      disabled={busy}
                       className="px-3 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant font-label text-label-sm hover:text-light-primary hover:border-light-primary whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       Change
@@ -470,7 +519,7 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
                   ) : (
                     <button
                       type="button"
-                      disabled={otpSending || otpCooldown > 0 || !isEmailFormatValid}
+                      disabled={busy || otpCooldown > 0 || !isEmailFormatValid}
                       onClick={handleSendOtp}
                       className="px-3.5 py-2 rounded bg-light-primary text-light-on-primary font-label text-label-sm hover:bg-light-primary-container disabled:opacity-55 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                     >
@@ -485,30 +534,43 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
                   )}
                 </div>
 
-                {otpSent && !emailVerified && (
-                  <div className="mt-1.5 p-3 rounded-lg bg-light-surface-container-low border border-light-outline-variant flex flex-col sm:flex-row sm:items-center gap-2">
+              </div>
+            </div>
+
+            {(otpSent || otpSending || otpError) && !emailVerified && (
+              <section className="rounded-xl border border-light-outline-variant bg-light-surface-container-low p-4 sm:p-5 flex flex-col gap-3" aria-label="Email verification">
+                <div className="flex gap-3 items-start">
+                  <span className="material-symbols-outlined text-light-primary text-2xl" aria-hidden="true">mail_lock</span>
+                  <div className="min-w-0">
+                    <h3 className="font-label text-light-on-surface">Verify your email</h3>
+                    <p className="font-body text-body-sm text-light-on-surface-variant break-all" aria-live="polite">
+                      {otpSending ? 'Sending your verification code…' : otpNotice ? `Code sent to ${email}. Check your inbox or spam folder.` : 'Request a six-digit verification code to continue.'}
+                    </p>
+                  </div>
+                </div>
+                {otpSent && (
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
+                      ref={otpInputRef}
+                      type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
+                      aria-label="6-digit email verification code"
                       value={otpCode}
                       onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="6-digit OTP"
-                      aria-label="6-digit email verification code"
-                      className="flex-1 min-w-0 rounded bg-light-surface-container-lowest text-light-on-surface font-mono text-mono-md tracking-[0.25em] text-center"
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void handleVerifyOtp(); } }}
+                      disabled={busy}
+                      placeholder="000000"
+                      className="flex-1 min-w-0 rounded bg-light-surface-container-lowest text-light-on-surface font-mono text-lg tracking-[0.5em] text-center"
                     />
-                    <button
-                      type="button"
-                      disabled={otpVerifying || otpCode.length !== 6}
-                      onClick={handleVerifyOtp}
-                      className="px-4 py-2 rounded bg-success text-white font-label text-label-sm hover:opacity-90 disabled:opacity-55 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      {otpVerifying ? 'Verifying...' : 'Verify Email'}
+                    <button type="button" disabled={busy || otpCode.length !== 6} onClick={handleVerifyOtp}
+                      className="px-5 py-3 rounded bg-light-primary text-light-on-primary font-label disabled:opacity-50 cursor-pointer">
+                      {otpVerifying ? 'Verifying…' : 'Verify Email'}
                     </button>
                   </div>
                 )}
-              </div>
-            </div>
+                {otpError && <p role="alert" className="text-light-error text-body-sm break-words">{otpError}</p>}
+                {otpSent && <p className="text-body-sm text-light-on-surface-variant">The code expires in 10 minutes. {otpCooldown > 0 ? `Resend available in ${otpCooldown}s.` : 'Use Resend OTP above if needed.'}</p>}
+              </section>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="flex flex-col gap-1.5">
@@ -627,7 +689,7 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
                 <div className="inline-flex rounded bg-light-surface-container-low p-1 border border-light-outline-variant">
                   <button
                     type="button"
-                    onClick={() => setSignatureMode('draw')}
+                    onClick={() => { if (signatureMode !== 'draw') setHasDrawnSignature(false); setSignatureMode('draw'); }}
                     className={`px-3 py-1 rounded font-label text-label-sm cursor-pointer transition-colors ${
                       signatureMode === 'draw'
                         ? 'bg-light-primary text-light-on-primary'
@@ -732,15 +794,15 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
             <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-light-outline-variant">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={close}
                 className="px-5 py-2.5 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                disabled={submitting || !emailVerified}
-                title={!emailVerified ? 'Verify your email with OTP first' : undefined}
+                disabled={busy}
+                title={!emailVerified ? 'Email verification is required before submission' : undefined}
                 className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer transition-colors"
               >
                 {submitting ? 'Submitting Application...' : 'Submit Application'}
@@ -749,6 +811,6 @@ export function CareerApplyModal({ job, onClose }: CareerApplyModalProps) {
           </form>
         )}
       </div>
-    </div>
+    </div>, document.body
   );
 }

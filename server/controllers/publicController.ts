@@ -1,7 +1,8 @@
 import type { Request, Response } from 'express';
+import { QUOTE_COUNTRIES, QUOTE_CURRENCIES } from '../../shared/quoteCountries.ts';
 import fs from 'fs';
 import path from 'path';
-import { isMongoConnected } from '../config/database.ts';
+import { isMongoConnected, isWorkerRuntime } from '../config/database.ts';
 import { IMAGE_MIMES, RESUME_MIMES } from '../middleware/uploadMiddleware.ts';
 import {
   createApplication,
@@ -27,6 +28,7 @@ import {
   verifyLocalUploadSignature,
 } from '../services/authService.ts';
 import {
+  createCareerApplicationFolder,
   isCloudinaryConfigured,
   matchesMagicBytes,
   resolveSafeUploadPath,
@@ -34,9 +36,11 @@ import {
 } from '../services/cloudinaryService.ts';
 import {
   isMailerConfigured,
+  getMailerMode,
   sendApplicationReplyEmail,
   sendContactReplyEmail,
   sendOtpEmail,
+  sendLeadNotification,
   sendQuoteReplyEmail,
 } from '../services/mailerService.ts';
 import { createAndStoreOtp, deleteStoredOtp, verifyStoredOtp } from '../services/otpService.ts';
@@ -45,8 +49,8 @@ export function getHealth(_req: Request, res: Response): void {
   res.json({
     ok: true,
     database: isMongoConnected() ? 'mongodb' : 'memory',
-    media: isCloudinaryConfigured() ? 'cloudinary' : 'local',
-    email: isMailerConfigured() ? 'smtp' : 'unconfigured',
+    media: isCloudinaryConfigured() ? 'cloudinary' : isWorkerRuntime() ? 'unconfigured' : 'local',
+    email: getMailerMode(),
   });
 }
 
@@ -146,7 +150,10 @@ export async function submitContact(req: Request, res: Response): Promise<void> 
       name: inquiry.name,
       topic: inquiry.topic,
     });
-    res.status(201).json({ inquiry, emailSent });
+    const notificationSent = await sendLeadNotification('Consultation / contact', {
+      Name: name, Email: email, Company: company, Topic: topic, Message: message,
+    });
+    res.status(201).json({ inquiry, emailSent, notificationSent });
   } catch {
     res.status(500).json({ error: 'Failed to submit inquiry.' });
   }
@@ -158,6 +165,19 @@ export async function submitQuote(req: Request, res: Response): Promise<void> {
     const email = sanitizeString(req.body?.email, 254).toLowerCase();
     const serviceCategory = sanitizeString(req.body?.serviceCategory, 120);
     const budgetRange = sanitizeString(req.body?.budgetRange, 80);
+    const countryCode = sanitizeString(req.body?.countryCode, 10).toUpperCase();
+    const requestedCurrency = sanitizeString(req.body?.currency, 10).toUpperCase();
+    const country = QUOTE_COUNTRIES.find((item) => item.code === countryCode);
+    if (countryCode && !country) {
+      res.status(400).json({ error: 'Please select a supported country or region.' });
+      return;
+    }
+    if (requestedCurrency && !QUOTE_CURRENCIES.includes(requestedCurrency)) {
+      res.status(400).json({ error: 'Please select a supported currency.' });
+      return;
+    }
+    // Compatible with existing submissions without country/currency fields.
+    const currency = requestedCurrency || country?.currencies[0] || '';
     const timeline = sanitizeString(req.body?.timeline, 80);
     const requirements = sanitizeString(req.body?.requirements, 4000);
 
@@ -170,7 +190,10 @@ export async function submitQuote(req: Request, res: Response): Promise<void> {
       name,
       email,
       serviceCategory,
-      budgetRange: budgetRange || '$25,000 – $50,000',
+      budgetRange: budgetRange || 'Not specified',
+      countryCode: country?.code || '',
+      country: country?.name || '',
+      currency,
       timeline: timeline || '1–3 Months',
       requirements,
     });
@@ -179,8 +202,16 @@ export async function submitQuote(req: Request, res: Response): Promise<void> {
       name: quote.name,
       serviceCategory: quote.serviceCategory,
       timeline: quote.timeline,
+      country: quote.country,
+      currency: quote.currency,
+      budgetRange: quote.budgetRange,
     });
-    res.status(201).json({ quote, emailSent });
+    const notificationSent = await sendLeadNotification('Quotation', {
+      Name: name, Email: email, Service: serviceCategory,
+      Country: quote.country || 'Not specified', Currency: quote.currency || 'Not specified', Budget: quote.budgetRange,
+      Timeline: quote.timeline, Requirements: requirements,
+    });
+    res.status(201).json({ quote, emailSent, notificationSent });
   } catch {
     res.status(500).json({ error: 'Failed to submit quotation request.' });
   }
@@ -203,14 +234,14 @@ export async function sendApplicationOtp(req: Request, res: Response): Promise<v
       return;
     }
 
-    if (!isMailerConfigured()) {
+    if (!isMailerConfigured() || !process.env.SESSION_SECRET?.trim()) {
       res.status(503).json({
         error: 'Email verification service is temporarily unavailable. Please try again later.',
       });
       return;
     }
 
-    const created = createAndStoreOtp(email);
+    const created = await createAndStoreOtp(email);
     if (created.ok === false) {
       res.status(429).json({
         error: `Please wait ${created.retryAfterSeconds}s before requesting another code.`,
@@ -221,7 +252,7 @@ export async function sendApplicationOtp(req: Request, res: Response): Promise<v
 
     const sent = await sendOtpEmail({ to: email, code: created.code, expiresInMinutes: 10 });
     if (!sent) {
-      deleteStoredOtp(email);
+      await deleteStoredOtp(email, created.code);
       res.status(502).json({
         error: 'Could not deliver the verification email. Please check your email address and try again.',
       });
@@ -258,7 +289,7 @@ export async function verifyApplicationOtp(req: Request, res: Response): Promise
       return;
     }
 
-    const result = verifyStoredOtp(email, otp);
+    const result = await verifyStoredOtp(email, otp);
     if (result.ok === false) {
       const messages: Record<typeof result.reason, string> = {
         missing: 'No active code found for this email. Please request a new code.',
@@ -347,13 +378,20 @@ export async function submitApplication(req: Request, res: Response): Promise<vo
       return;
     }
 
+    if (isWorkerRuntime() && !isCloudinaryConfigured()) {
+      res.status(503).json({ error: 'Application file storage is temporarily unavailable. Please try again later.' });
+      return;
+    }
     const matchedJob = jobId ? await getJobById(jobId) : null;
     const jobTitle = matchedJob?.title || rawJobTitle || 'General Application';
+
+    const applicationFolder = createCareerApplicationFolder(fullName);
 
     const uploadedResume = await uploadBufferToStorage({
       buffer: resumeFile.buffer,
       mimeType: resumeFile.mimetype,
       folder: 'resumes',
+      applicationFolder,
       resourceType: 'raw',
     });
 
@@ -363,6 +401,7 @@ export async function submitApplication(req: Request, res: Response): Promise<vo
         buffer: photoFile.buffer,
         mimeType: photoFile.mimetype,
         folder: 'photos',
+        applicationFolder,
         resourceType: 'image',
       });
       photoUrl = uploadedPhoto.url;
@@ -372,6 +411,7 @@ export async function submitApplication(req: Request, res: Response): Promise<vo
       buffer: signatureFile.buffer,
       mimeType: signatureFile.mimetype,
       folder: 'signatures',
+      applicationFolder,
       resourceType: 'image',
     });
 
@@ -410,7 +450,10 @@ export async function submitApplication(req: Request, res: Response): Promise<vo
       },
     });
   } catch (err) {
-    console.error('Application upload error:', err instanceof Error ? err.message : err);
-    res.status(500).json({ error: 'Could not submit application. Please try again.' });
+    console.error('Application submission error:', err instanceof Error ? err.name : 'Unknown error');
+    const uploadFailed = err instanceof Error && /Cloudinary|storage|fetch failed|timeout/i.test(err.message);
+    res.status(uploadFailed ? 502 : 500).json({ error: uploadFailed
+      ? 'Application file upload failed. Your application was not submitted. Please try again.'
+      : 'Could not submit application. Please try again.' });
   }
 }

@@ -9,41 +9,41 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export function isMailerConfigured(): boolean {
-  return Boolean(
-    process.env.SMTP_HOST?.trim() &&
-      process.env.SMTP_USER?.trim() &&
-      process.env.SMTP_PASS?.trim()
-  );
+// Explicitly select HTTP email for Workers (Resend), while keeping SMTP for local Node.
+export function getMailerMode(): 'smtp' | 'resend' | 'unconfigured' {
+  const configured = process.env.EMAIL_PROVIDER?.trim().toLowerCase();
+  if (configured === 'resend' || (!configured && process.env.RESEND_API_KEY?.trim())) {
+    return process.env.RESEND_API_KEY?.trim() && (process.env.EMAIL_FROM?.trim() || process.env.SMTP_FROM?.trim())
+      ? 'resend' : 'unconfigured';
+  }
+  const port = Number(process.env.SMTP_PORT || '587');
+  return (!configured || configured === 'smtp') &&
+    process.env.SMTP_HOST?.trim() && process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim() &&
+    Number.isInteger(port) && port > 0 && port <= 65535
+    ? 'smtp' : 'unconfigured';
 }
 
-let cachedTransporter: Transporter | null = null;
-let cachedConfigKey = '';
+export function isMailerConfigured(): boolean {
+  return getMailerMode() !== 'unconfigured';
+}
 
-function getTransporter(): Transporter | null {
-  if (!isMailerConfigured()) return null;
-  const host = process.env.SMTP_HOST!.trim();
-  const port = Number(process.env.SMTP_PORT) || 587;
-  const user = process.env.SMTP_USER!.trim();
-  const pass = process.env.SMTP_PASS!.trim();
-  const key = `${host}:${port}:${user}`;
-  if (cachedTransporter && cachedConfigKey === key) return cachedTransporter;
-
-  cachedTransporter = nodemailer.createTransport({
-    host,
+function getTransporter(): Transporter {
+  const port = Number(process.env.SMTP_PORT || '587');
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST!.trim(),
     port,
     secure: port === 465,
-    auth: { user, pass },
+    requireTLS: port === 587,
+    auth: { user: process.env.SMTP_USER!.trim(), pass: process.env.SMTP_PASS!.trim() },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
   });
-  cachedConfigKey = key;
-  return cachedTransporter;
 }
 
 function getFromAddress(): string {
-  const custom = process.env.SMTP_FROM?.trim();
-  if (custom) return custom;
-  const user = process.env.SMTP_USER?.trim() || 'qubinextechnologies@gmail.com';
-  return `QUBINEX Technologies <${user}>`;
+  return process.env.EMAIL_FROM?.trim() || process.env.SMTP_FROM?.trim() ||
+    `QUBINEX Technologies <${process.env.SMTP_USER?.trim() || 'qubinextechnologies@gmail.com'}>`;
 }
 
 function renderEmailShell(title: string, bodyHtml: string): string {
@@ -85,22 +85,28 @@ async function sendMailSafe(params: {
   text: string;
   html: string;
 }): Promise<boolean> {
-  const transporter = getTransporter();
-  if (!transporter) return false;
+  const mode = getMailerMode();
+  if (mode === 'unconfigured') return false;
   try {
-    await transporter.sendMail({
-      from: getFromAddress(),
-      to: params.to,
-      subject: params.subject,
-      text: params.text,
-      html: params.html,
-    });
-    return true;
-  } catch (err) {
-    console.warn(
-      'Email confirmation skipped:',
-      err instanceof Error ? err.message : 'SMTP delivery failed'
-    );
+    const message = { from: getFromAddress(), ...params };
+    if (mode === 'resend') {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...message, to: [message.to] }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        console.warn('Email provider rejected request (HTTP %d)', response.status);
+        return false;
+      }
+      const result = await response.json() as { id?: string };
+      return Boolean(result.id);
+    }
+    const result = await getTransporter().sendMail(message);
+    return Array.isArray(result.accepted) && result.accepted.length > 0;
+  } catch {
+    console.warn('Email delivery failed; check provider credentials and runtime logs.');
     return false;
   }
 }
@@ -144,13 +150,21 @@ export async function sendQuoteReplyEmail(params: {
   name: string;
   serviceCategory: string;
   timeline: string;
+  country?: string;
+  currency?: string;
+  budgetRange?: string;
 }): Promise<boolean> {
   const subject = 'Your quotation request is received — QUBINEX Technologies';
-  const text = `Hi ${params.name},\n\nThank you for requesting a software project quotation for "${params.serviceCategory}" (Timeline: ${params.timeline}). Our engineering team is reviewing your requirements and will connect with you shortly.\n\nBest regards,\nQUBINEX Technologies Team`;
+  const details = [
+    params.country && `Country / Region: ${params.country}`,
+    params.currency && `Currency: ${params.currency}`,
+    params.budgetRange && `Estimated budget: ${params.budgetRange}`,
+  ].filter((value): value is string => Boolean(value));
+  const text = `Hi ${params.name},\n\nThank you for requesting a software project quotation for "${params.serviceCategory}" (Timeline: ${params.timeline}). Our engineering team is reviewing your requirements and will connect with you shortly.${details.length ? "\n\n" + details.join("\n") : ""}\n\nBest regards,\nQUBINEX Technologies Team`;
   const html = renderEmailShell(
     'Quotation request received',
     `<p style="margin:0 0 12px;font-size:15px;line-height:24px;">Hi ${escapeHtml(params.name)},</p>
-     <p style="margin:0;font-size:15px;line-height:24px;">Thank you for requesting a quotation from <strong>QUBINEX Technologies</strong> for <strong>${escapeHtml(params.serviceCategory)}</strong> (target timeline: ${escapeHtml(params.timeline)}). Our engineering team is reviewing your requirements and will connect with you shortly with next steps.</p>`
+     <p style="margin:0;font-size:15px;line-height:24px;">Thank you for requesting a quotation from <strong>QUBINEX Technologies</strong> for <strong>${escapeHtml(params.serviceCategory)}</strong> (target timeline: ${escapeHtml(params.timeline)}). Our engineering team is reviewing your requirements and will connect with you shortly with next steps.</p>${details.map((detail) => `<p style="margin:8px 0 0;font-size:15px;line-height:24px;">${escapeHtml(detail)}</p>`).join('')}`
   );
   return sendMailSafe({ to: params.to, subject, text, html });
 }
@@ -168,4 +182,17 @@ export async function sendApplicationReplyEmail(params: {
      <p style="margin:0;font-size:15px;line-height:24px;">Thank you for applying for <strong>${escapeHtml(params.jobTitle)}</strong> at <strong>QUBINEX Technologies</strong>. We have securely received your verified email, resume, profile links, and signed application. Our hiring team will review your profile and connect with you shortly.</p>`
   );
   return sendMailSafe({ to: params.to, subject, text, html });
+}
+
+
+// Optional business inbox notification, in addition to the visitor confirmation.
+// Only the configured business address is used as a notification recipient.
+export async function sendLeadNotification(kind: 'Consultation / contact' | 'Quotation', fields: Record<string, string>): Promise<boolean | null> {
+  const to = process.env.LEADS_NOTIFY_TO?.trim();
+  if (!to) return null;
+  const subject = `New ${kind} request — QUBINEX Technologies`;
+  const text = Object.entries(fields).map(([key, value]) => `${key}: ${value}`).join('\n');
+  const html = renderEmailShell(subject, Object.entries(fields).map(([key, value]) =>
+    `<p><strong>${escapeHtml(key)}:</strong> ${escapeHtml(value).replace(/\n/g, '<br>')}</p>`).join(''));
+  return sendMailSafe({ to, subject, text, html });
 }

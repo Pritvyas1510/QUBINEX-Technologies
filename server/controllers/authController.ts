@@ -74,6 +74,9 @@ export async function getAuthStatus(_req: Request, res: Response): Promise<void>
 }
 
 export async function setupAdmin(req: Request, res: Response): Promise<void> {
+  if (!process.env.SESSION_SECRET?.trim()) {
+    res.status(503).json({ error: 'Admin authentication service is not configured.' }); return;
+  }
   const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
   if (!checkRateLimit(`setup:${clientIp}`, 10, 15 * 60 * 1000)) {
     res.status(429).json({ error: 'Too many setup attempts. Please try again later.' });
@@ -118,6 +121,9 @@ export async function setupAdmin(req: Request, res: Response): Promise<void> {
 }
 
 export async function loginAdmin(req: Request, res: Response): Promise<void> {
+  if (!process.env.SESSION_SECRET?.trim()) {
+    res.status(503).json({ error: 'Admin authentication service is not configured.' }); return;
+  }
   const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
   if (!checkRateLimit(`login:${clientIp}`, 15, 15 * 60 * 1000)) {
     res.status(429).json({ error: 'Too many sign-in attempts. Please wait a few minutes.' });

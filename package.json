@@ -4,12 +4,16 @@
  "version": "0.0.0",
  "type": "module",
  "scripts": {
-  "dev": "tsx server.ts",
-  "start": "tsx server.ts",
+  "dev": "node --import tsx server.ts",
+  "start": "node --import tsx server.ts",
   "build": "vite build",
   "preview": "vite preview",
   "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
-  "lint": "tsc --noEmit"
+  "lint": "tsc --noEmit",
+  "test": "node --import tsx --test tests/*.test.ts",
+  "deploy": "npm run build && wrangler deploy",
+  "worker:dev": "npm run build && wrangler dev",
+  "worker:check": "npm run build && wrangler deploy --dry-run"
  },
  "dependencies": {
   "@google/genai": "^2.4.0",
@@ -38,13 +42,14 @@
   "@types/react": "^19.3.0",
   "@types/react-dom": "^19.3.0",
   "autoprefixer": "^10.4.21",
-  "esbuild": "^0.25.0",
+  "esbuild": "^0.28.0",
   "tailwindcss": "^4.3.3",
   "tsx": "^4.21.0",
   "typescript": "^7.0.2",
   "wrangler": "^4.177.0"
  },
  "patchedDependencies": {
-  "iconv-lite@0.4.24": "patches/iconv-lite@0.4.24.patch"
+  "iconv-lite@0.4.24": "patches/iconv-lite@0.4.24.patch",
+  "iconv-lite@0.4.25": "patches/iconv-lite@0.4.25.patch"
  }
 }

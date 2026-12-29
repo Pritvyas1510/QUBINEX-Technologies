@@ -165,7 +165,7 @@ export function AdminOverviewTab({
                     </div>
                   </div>
                   <span className="font-mono text-body-sm text-light-on-surface-variant shrink-0">
-                    {q.budgetRange}
+                    {q.currency ? `${q.currency} ` : ''}{q.budgetRange}
                   </span>
                 </button>
               ))}

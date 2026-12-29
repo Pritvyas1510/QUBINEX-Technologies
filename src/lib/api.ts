@@ -36,6 +36,7 @@ export class ApiError extends Error {
 
 export const apiClient = axios.create({
   baseURL: '/api',
+  timeout: 120000,
   withCredentials: true,
   headers: {
     Accept: 'application/json',
@@ -45,7 +46,12 @@ export const apiClient = axios.create({
 
 // Auto-clear expired or replaced admin sessions on 401 and normalize errors into ApiError
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (!String(response.headers['content-type'] || '').includes('application/json') && response.status !== 204) {
+      throw new ApiError('Unexpected server response. Please confirm the API is running.', response.status);
+    }
+    return response;
+  },
   (error: AxiosError<{ error?: string; code?: string; [key: string]: unknown }>) => {
     const status = error.response?.status ?? 0;
     const data = error.response?.data;
@@ -137,6 +143,8 @@ export async function submitQuote(payload: {
   email: string;
   serviceCategory: string;
   budgetRange: string;
+  countryCode?: string;
+  currency?: string;
   timeline: string;
   requirements: string;
 }): Promise<{ emailSent?: boolean }> {
@@ -189,6 +197,7 @@ export async function submitApplication(formData: FormData): Promise<{
       emailSent?: boolean;
     };
   }>('/applications', formData);
+  if (!data.application?.id) throw new ApiError('Invalid application response from server.', 502);
   return data.application;
 }
 

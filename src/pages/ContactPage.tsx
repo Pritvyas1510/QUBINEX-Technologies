@@ -45,7 +45,7 @@ export function ContactPage({ prefill }: ContactPageProps) {
           title: 'Inquiry Sent',
           message: res.emailSent
             ? 'Our software team received your message and sent a confirmation email.'
-            : 'Inquiry received. Our software team will connect with you shortly.',
+            : 'Inquiry saved, but the confirmation email could not be sent. Our team will follow up.',
         })
       );
       setName('');

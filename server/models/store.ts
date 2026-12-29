@@ -89,6 +89,9 @@ export interface QuoteRecord {
   email: string;
   serviceCategory: string;
   budgetRange: string;
+  countryCode?: string;
+  country?: string;
+  currency?: string;
   timeline: string;
   requirements: string;
   createdAt: string;

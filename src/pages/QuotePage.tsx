@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { loadServicesThunk } from '../store/slices/catalogSlice';
 import { addToast } from '../store/slices/toastSlice';
 import type { NavPrefill } from '../types';
+import { QUOTE_COUNTRIES, QUOTE_CURRENCIES } from '../../shared/quoteCountries';
 
 interface QuotePageProps {
   prefill?: NavPrefill;
@@ -22,13 +23,54 @@ const DEFAULT_SERVICE_CATEGORIES = [
   'Other / General Inquiry',
 ];
 
-const BUDGET_RANGES = [
-  'Under $10,000',
-  '$10,000 – $25,000',
-  '$25,000 – $50,000',
-  '$50,000 – $150,000',
-  '$150,000+',
-];
+// Suggested inquiry budgets, not currency conversions or binding price quotes.
+const BUDGET_LIMITS: Record<string, number[]> = {
+  INR: [25000, 50000, 100000, 250000, 500000, 1000000],
+  USD: [10000, 25000, 50000, 150000],
+  GBP: [5000, 10000, 25000, 50000, 100000],
+  EUR: [5000, 10000, 25000, 50000, 100000],
+  AED: [10000, 25000, 50000, 100000, 250000],
+  CAD: [10000, 25000, 50000, 100000],
+  AUD: [10000, 25000, 50000, 100000],
+  SGD: [5000, 10000, 25000, 50000, 100000],
+  JPY: [500000, 1000000, 2500000, 5000000, 10000000],
+};
+
+const CUSTOM_BUDGET = '__custom__';
+const UNDECIDED_BUDGET = '__undecided__';
+
+const currencyNames = new Intl.DisplayNames(['en'], { type: 'currency' });
+
+function money(amount: number, currency: string) {
+  return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: 0,
+  }).format(amount);
+}
+
+function budgetOptions(currency: string) {
+  const limits = BUDGET_LIMITS[currency] || [];
+  if (!limits.length) return [];
+  return [
+    `Under ${money(limits[0], currency)}`,
+    ...limits.slice(1).map((next, index) =>
+      `${money(limits[index], currency)} – ${money(next, currency)}`
+    ),
+    `${money(limits[limits.length - 1], currency)}+`,
+  ];
+}
+
+function defaultBudget(currency: string) {
+  return budgetOptions(currency)[1] || CUSTOM_BUDGET;
+}
+
+function budgetStep(currency: string): number {
+  const digits = new Intl.NumberFormat('en', { style: 'currency', currency })
+    .resolvedOptions().maximumFractionDigits ?? 2;
+  return 10 ** -digits;
+}
 
 const TIMELINES = [
   'Immediate (Within 2 weeks)',
@@ -44,7 +86,29 @@ export function QuotePage({ prefill }: QuotePageProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [category, setCategory] = useState(prefill?.service ?? DEFAULT_SERVICE_CATEGORIES[0]);
-  const [budget, setBudget] = useState(BUDGET_RANGES[1]);
+  const [countryCode, setCountryCode] = useState('IN');
+  const [currency, setCurrency] = useState('INR');
+  const [budget, setBudget] = useState(defaultBudget('INR'));
+  const [customBudget, setCustomBudget] = useState('');
+  const selectedCountry = QUOTE_COUNTRIES.find((country) => country.code === countryCode);
+  const availableCurrencies = [...new Set([
+    ...(selectedCountry?.currencies ?? []),
+    'INR', 'USD', 'EUR', 'GBP',
+    ...QUOTE_CURRENCIES,
+  ])];
+  const availableBudgets = budgetOptions(currency);
+
+  function changeCurrency(nextCurrency: string) {
+    setCurrency(nextCurrency);
+    setBudget(defaultBudget(nextCurrency));
+    setCustomBudget('');
+  }
+
+  function changeCountry(nextCountry: string) {
+    setCountryCode(nextCountry);
+    const country = QUOTE_COUNTRIES.find((item) => item.code === nextCountry);
+    if (country) changeCurrency(country.currencies[0]);
+  }
   const [timeline, setTimeline] = useState(TIMELINES[1]);
   const [requirements, setRequirements] = useState(prefill?.notes ?? '');
   const [submitting, setSubmitting] = useState(false);
@@ -73,13 +137,27 @@ export function QuotePage({ prefill }: QuotePageProps) {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!selectedCountry) return;
+    const customValue = Number(customBudget);
+    if (budget === CUSTOM_BUDGET &&
+        (!customBudget || !Number.isFinite(customValue) || customValue <= 0 || customValue > 1e12)) {
+      dispatch(addToast({ type: 'error', title: 'Invalid Budget', message: 'Enter a valid positive budget amount or choose Budget not decided.' }));
+      return;
+    }
+    const budgetRange = budget === CUSTOM_BUDGET
+      ? money(customValue, currency)
+      : budget === UNDECIDED_BUDGET
+        ? `Budget not decided (${currency})`
+        : budget;
     setSubmitting(true);
     try {
       const res = await submitQuote({
         name,
         email,
         serviceCategory: category,
-        budgetRange: budget,
+        countryCode,
+        currency,
+        budgetRange,
         timeline,
         requirements,
       });
@@ -89,13 +167,14 @@ export function QuotePage({ prefill }: QuotePageProps) {
           title: 'Quotation Requested',
           message: res.emailSent
             ? 'Your project request was received and a confirmation email was sent.'
-            : 'Quotation request received. Our engineering team will connect with you shortly.',
+            : 'Quotation request saved, but the confirmation email could not be sent. Our team will follow up.',
         })
       );
       setName('');
       setEmail('');
       setCategory(serviceOptions[0]);
-      setBudget(BUDGET_RANGES[1]);
+      setBudget(defaultBudget(currency));
+      setCustomBudget('');
       setTimeline(TIMELINES[1]);
       setRequirements('');
     } catch (err) {
@@ -211,35 +290,84 @@ export function QuotePage({ prefill }: QuotePageProps) {
                 </select>
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md text-light-on-surface">Estimated Budget</span>
+                <span className="font-label text-label-md text-light-on-surface">Target Launch Timeline</span>
                 <select
-                  value={budget}
-                  onChange={(e) => setBudget(e.target.value)}
+                  value={timeline}
+                  onChange={(e) => setTimeline(e.target.value)}
                   className="rounded bg-light-surface-container-lowest text-light-on-surface font-body text-body-md"
                 >
-                  {BUDGET_RANGES.map((range) => (
-                    <option key={range} value={range}>
-                      {range}
+                  {TIMELINES.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
                     </option>
                   ))}
                 </select>
               </label>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-light-on-surface">Country / Region</span>
+                <select
+                  required
+                  value={countryCode}
+                  onChange={(e) => changeCountry(e.target.value)}
+                  className="rounded bg-light-surface-container-lowest text-light-on-surface font-body text-body-md"
+                >
+                  {QUOTE_COUNTRIES.map((country) => (
+                    <option key={country.code} value={country.code}>{country.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-light-on-surface">Currency</span>
+                <select
+                  value={currency}
+                  onChange={(e) => changeCurrency(e.target.value)}
+                  className="rounded bg-light-surface-container-lowest text-light-on-surface font-body text-body-md"
+                >
+                  {availableCurrencies.map((item) => (
+                    <option key={item} value={item}>{item} — {currencyNames.of(item)}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
             <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md text-light-on-surface">Target Launch Timeline</span>
+              <span className="font-label text-label-md text-light-on-surface">Estimated Budget ({currency})</span>
               <select
-                value={timeline}
-                onChange={(e) => setTimeline(e.target.value)}
+                value={budget}
+                onChange={(e) => {
+                  setBudget(e.target.value);
+                  setCustomBudget('');
+                }}
                 className="rounded bg-light-surface-container-lowest text-light-on-surface font-body text-body-md"
               >
-                {TIMELINES.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
+                {availableBudgets.map((range) => (
+                  <option key={range} value={range}>{range}</option>
                 ))}
+                <option value={CUSTOM_BUDGET}>Enter custom budget</option>
+                <option value={UNDECIDED_BUDGET}>Budget not decided</option>
               </select>
             </label>
+
+            {budget === CUSTOM_BUDGET && (
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-light-on-surface">Custom budget amount ({currency})</span>
+                <input
+                  required
+                  type="number"
+                  min={budgetStep(currency)}
+                  max={1e12}
+                  step={budgetStep(currency)}
+                  inputMode="decimal"
+                  value={customBudget}
+                  onChange={(e) => setCustomBudget(e.target.value)}
+                  placeholder="Enter your budget amount"
+                  className="rounded bg-light-surface-container-lowest text-light-on-surface font-body text-body-md"
+                />
+              </label>
+            )}
 
             <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-light-on-surface">

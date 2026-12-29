@@ -1,0 +1,17 @@
+diff --git a/package.json b/package.json
+index a919e1e1cb94d1ea21a3dbee68065c40adb4e262..0405d492d24e78fcab7e106945655db222390670 100644
+--- a/package.json
++++ b/package.json
+@@ -26,11 +26,7 @@
+         "coverage-open": "open coverage/lcov-report/index.html",
+         "test": "mocha --reporter spec --grep ."
+     },
+-    "browser": {
+-        "./lib/extend-node": false,
+-        "./lib/streams": false
+-    },
+-    "devDependencies": {
++        "devDependencies": {
+         "mocha": "^3.1.0",
+         "request": "~2.87.0",
+         "unorm": "*",

@@ -57,6 +57,9 @@ export async function requireAdmin(
     return;
   }
 
+  if (!process.env.SESSION_SECRET?.trim()) {
+    res.status(503).json({ error: 'Admin authentication service is not configured.' }); return;
+  }
   const payload = verifyAdminToken(token);
   if (!payload) {
     if (cookieToken) {

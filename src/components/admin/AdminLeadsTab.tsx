@@ -26,6 +26,9 @@ export function AdminLeadsTab({
         item.name.toLowerCase().includes(q) ||
         item.email.toLowerCase().includes(q) ||
         item.serviceCategory.toLowerCase().includes(q) ||
+        (item.country || '').toLowerCase().includes(q) ||
+        (item.currency || '').toLowerCase().includes(q) ||
+        item.budgetRange.toLowerCase().includes(q) ||
         item.requirements.toLowerCase().includes(q)
     );
   }, [quotes, searchQuery]);
@@ -46,11 +49,13 @@ export function AdminLeadsTab({
   const handleExportQuotes = () => {
     downloadCsv(
       'qubinex-quotes.csv',
-      ['Name', 'Email', 'Service', 'Budget', 'Timeline', 'Requirements', 'Submitted At'],
+      ['Name', 'Email', 'Service', 'Country / Region', 'Currency', 'Budget', 'Timeline', 'Requirements', 'Submitted At'],
       filteredQuotes.map((q) => [
         q.name,
         q.email,
         q.serviceCategory,
+        q.country || 'Not specified',
+        q.currency || 'Not specified',
         q.budgetRange,
         q.timeline,
         q.requirements,
@@ -170,7 +175,7 @@ export function AdminLeadsTab({
                   </div>
                 </div>
                 <span className="font-mono text-body-sm text-light-primary">
-                  {q.serviceCategory} · {q.budgetRange} · {q.timeline}
+                  {q.serviceCategory} · {q.country ? `${q.country} · ` : ''}{q.currency ? `${q.currency} ` : ''}{q.budgetRange} · {q.timeline}
                 </span>
                 <p className="font-body text-body-sm text-light-on-surface-variant">
                   {q.requirements}

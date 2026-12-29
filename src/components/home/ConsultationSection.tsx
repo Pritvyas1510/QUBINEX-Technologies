@@ -64,7 +64,7 @@ export function ConsultationSection({ services, selectedService }: ConsultationS
           title: 'Consultation Requested',
           message: res.emailSent
             ? 'Our software team received your request and sent a confirmation email.'
-            : 'Thank you! Our software team will connect with you shortly.',
+            : 'Consultation request saved, but the confirmation email could not be sent. Our team will follow up.',
         })
       );
       setFullName('');

@@ -12,6 +12,8 @@ const requestDatabase =
 
 let workerDatabaseMode = false;
 
+export function isWorkerRuntime(): boolean { return workerDatabaseMode; }
+
 export function enableWorkerDatabaseMode(): void {
   workerDatabaseMode = true;
 }

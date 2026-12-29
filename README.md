@@ -1,80 +1,43 @@
 # QUBINEX Technologies
 
-**Engineering Software That Moves Your Business Forward**
+A responsive full-stack company website combining React, TypeScript, Redux Toolkit,
+Tailwind CSS and Express. MongoDB provides persistent business data; Cloudinary stores
+media. The same MVC API serves the local Node application and Cloudflare Worker deployment.
 
-QUBINEX Technologies is a modern full-stack corporate website designed to showcase technology services, digital products, software solutions, project portfolios, and career opportunities. It provides businesses and individuals with a professional platform to explore offerings, connect with the company, and submit enquiries.
+## Local development
 
-**Live website:** [QUBINEX Technologies](https://qubinex-technologies.vyasprit962.workers.dev/)
+Use Node.js 22.19+ (or Node 24 LTS) and npm. This project includes an npm lockfile.
 
-## Website Features
-
-- Responsive and modern user interface with smooth animations.
-- Company profile, services, solutions, and technology expertise.
-- Digital product catalogue and project portfolio.
-- Career opportunities and online job applications.
-- Contact forms and business quotation requests.
-- Dynamic content management and integrated administration.
-- Cloud-based media and database integration.
-
-## Technology Stack
-
-| Category | Technologies |
-| --- | --- |
-| Frontend | React, TypeScript, Tailwind CSS |
-| State Management | Redux Toolkit, React Redux |
-| Animation | GSAP |
-| Build Tool | Vite |
-| Backend | Express.js, TypeScript |
-| Database | MongoDB, Mongoose |
-| Media Management | Cloudinary |
-| Email Integration | Nodemailer |
-| Development Tools | Bun, Node.js, Git, GitHub |
-| Deployment | Cloudflare Workers |
-
-## Architecture
-
-The application follows a modular MVC architecture with a component-based React frontend and an integrated Express backend. Both are hosted within a unified application, with separate responsibilities for presentation, business logic, and data management.
-
-## Folder Structure
-
-```text
-QUBINEX-Technologies/
-├── public/                 # Public static assets
-├── src/
-│   ├── assets/             # Website assets
-│   ├── components/         # Reusable UI components
-│   ├── data/               # Content and constants
-│   ├── lib/                # Shared integrations and utilities
-│   ├── pages/              # Website pages
-│   ├── store/              # Application state management
-│   ├── utils/              # Utility functions
-│   ├── App.tsx
-│   └── main.tsx
-├── server/
-│   ├── config/             # Application configuration
-│   ├── controllers/        # Application controllers
-│   ├── middleware/         # Request processing
-│   ├── models/             # Data models
-│   ├── routes/             # Routing modules
-│   └── services/           # Business logic and integrations
-├── patches/                # Dependency compatibility patches
-├── server.ts               # Local application entry point
-├── worker.ts               # Cloudflare Worker entry point
-├── wrangler.jsonc          # Deployment configuration
-├── vite.config.ts          # Frontend build configuration
-└── package.json            # Project dependencies and scripts
+```bash
+npm ci
+npm run dev
 ```
+
+Open http://localhost:3000. Consult the private configuration guide included with the
+project before enabling email, uploads and verification. Do not commit environment
+files, provider credentials, or the private configuration guide to a public repository.
+
+## Verification and build
+
+```bash
+npm run lint
+npm test
+npm run build
+npm run worker:check
+```
+
+The automated API tests use an isolated in-memory test database and simulated
+providers. They never send real email, create production records or use live credentials.
+
+## Project structure
+
+- `src/` — React website, components, state, and client API layer.
+- `server/` — MVC backend, services, models, and middleware.
+- `server.ts` — Node development / production entry point.
+- `worker.ts` — Cloudflare Worker entry point.
+- `tests/` — API regression tests.
 
 ## Deployment
 
-The website is hosted on Cloudflare Workers, combining the frontend and backend within a single deployment. GitHub is used for version control and continuous deployment.
-
-## Developer
-
-**Prit Vyas** — QUBINEX Technologies
-
-[GitHub](https://github.com/Pritvyas1510) · [Website](https://qubinex-technologies.vyasprit962.workers.dev/)
-
----
-
-**QUBINEX Technologies — Engineering reliable digital solutions.**
+Build and deploy with Wrangler after setting your private environment configuration.
+See the private configuration guide for setup and verification instructions.
