@@ -9,9 +9,16 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
-// Explicitly select HTTP email for Workers (Resend), while keeping SMTP for local Node.
-export function getMailerMode(): 'smtp' | 'resend' | 'unconfigured' {
+// HTTP providers for Workers; retain SMTP for local Node.
+export function getMailerMode(): 'smtp' | 'resend' | 'gmail-api' | 'unconfigured' {
   const configured = process.env.EMAIL_PROVIDER?.trim().toLowerCase();
+  if (configured === 'gmail-api') {
+    return process.env.GMAIL_CLIENT_ID?.trim() &&
+      process.env.GMAIL_CLIENT_SECRET?.trim() &&
+      process.env.GMAIL_REFRESH_TOKEN?.trim() &&
+      getGmailSenderEmail()
+      ? 'gmail-api' : 'unconfigured';
+  }
   if (configured === 'resend' || (!configured && process.env.RESEND_API_KEY?.trim())) {
     return process.env.RESEND_API_KEY?.trim() && (process.env.EMAIL_FROM?.trim() || process.env.SMTP_FROM?.trim())
       ? 'resend' : 'unconfigured';
@@ -44,6 +51,83 @@ function getTransporter(): Transporter {
 function getFromAddress(): string {
   return process.env.EMAIL_FROM?.trim() || process.env.SMTP_FROM?.trim() ||
     `QUBINEX Technologies <${process.env.SMTP_USER?.trim() || 'qubinextechnologies@gmail.com'}>`;
+}
+
+// A Gmail sender must be the account authorized by OAuth (or a configured send-as alias).
+function getGmailSenderEmail(): string | undefined {
+  const email = process.env.GMAIL_FROM?.trim() || process.env.SMTP_USER?.trim();
+  return email && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)
+    ? email : undefined;
+}
+
+async function sendGmailApi(params: {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}): Promise<boolean> {
+  const sender = getGmailSenderEmail();
+  if (!sender) return false;
+
+  // Google OAuth refresh-token flow. Do not log the token request or its body.
+  const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: process.env.GMAIL_CLIENT_ID!.trim(),
+      client_secret: process.env.GMAIL_CLIENT_SECRET!.trim(),
+      refresh_token: process.env.GMAIL_REFRESH_TOKEN!.trim(),
+      grant_type: 'refresh_token',
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+
+  if (!tokenResponse.ok) {
+    // Allowlist OAuth error names rather than logging arbitrary upstream text.
+    const result = await tokenResponse.json().catch(() => null) as { error?: string } | null;
+    const allowed = ['invalid_grant', 'invalid_client', 'unauthorized_client', 'invalid_scope', 'access_denied'];
+    const code = result?.error && allowed.includes(result.error) ? result.error : 'unknown';
+    console.warn('Gmail OAuth token request failed:', { status: tokenResponse.status, code });
+    return false;
+  }
+
+  const token = await tokenResponse.json() as { access_token?: unknown };
+  if (typeof token.access_token !== 'string' || !token.access_token.trim()) {
+    console.warn('Gmail OAuth response did not contain an access token.');
+    return false;
+  }
+
+  // Stream transport composes RFC 822 MIME in memory; it never opens an SMTP socket.
+  // This preserves Unicode subjects and HTML/plain-text templates using Nodemailer's
+  // existing MIME and header handling.
+  const composer = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: 'windows' });
+  const generated = await composer.sendMail({
+    ...params,
+    from: { name: 'QUBINEX Technologies', address: sender },
+    disableFileAccess: true,
+    disableUrlAccess: true,
+  });
+  if (!Buffer.isBuffer(generated.message)) {
+    console.warn('Could not compose Gmail MIME message.');
+    return false;
+  }
+
+  const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token.access_token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ raw: generated.message.toString('base64url') }),
+    signal: AbortSignal.timeout(15_000),
+  });
+
+  if (!response.ok) {
+    console.warn('Gmail API rejected email (HTTP %d)', response.status);
+    return false;
+  }
+  const result = await response.json() as { id?: unknown };
+  return typeof result.id === 'string' && Boolean(result.id);
 }
 
 function renderEmailShell(title: string, bodyHtml: string): string {
@@ -88,6 +172,7 @@ async function sendMailSafe(params: {
   const mode = getMailerMode();
   if (mode === 'unconfigured') return false;
   try {
+    if (mode === 'gmail-api') return await sendGmailApi(params);
     const message = { from: getFromAddress(), ...params };
     if (mode === 'resend') {
       const response = await fetch('https://api.resend.com/emails', {
