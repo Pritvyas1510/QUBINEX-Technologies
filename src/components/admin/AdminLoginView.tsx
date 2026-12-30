@@ -94,7 +94,7 @@ export function AdminLoginView({
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="qubinextechnologies@gmail.com"
+                placeholder="Enter admin email"
                 className="rounded-lg bg-light-surface-container-lowest text-light-on-surface font-body text-body-md"
               />
             </label>
