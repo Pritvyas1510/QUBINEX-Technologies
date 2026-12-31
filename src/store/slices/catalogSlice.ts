@@ -11,6 +11,10 @@ import type {
   TechnologyItem,
 } from '../../types';
 
+export type CatalogKey = 'jobs' | 'projects' | 'products' | 'services' | 'solutions' | 'technologies';
+export type CatalogViewState = 'loading' | 'ready' | 'error';
+export type CatalogCount = number | 'loading' | 'error';
+
 interface CatalogState {
   jobs: JobItem[];
   projects: ProjectItem[];
@@ -27,6 +31,8 @@ interface CatalogState {
     solutions: boolean;
     technologies: boolean;
   };
+
+  failed: Record<CatalogKey, boolean>;
 
   fetchedAt: {
     jobs: number | null;
@@ -55,6 +61,15 @@ const initialState: CatalogState = {
     technologies: false,
   },
 
+  failed: {
+    jobs: false,
+    projects: false,
+    products: false,
+    services: false,
+    solutions: false,
+    technologies: false,
+  },
+
   fetchedAt: {
     jobs: null,
     projects: null,
@@ -64,6 +79,22 @@ const initialState: CatalogState = {
     technologies: null,
   },
 };
+
+// A default empty array is not proof that the database is empty.
+export function getCatalogViewState(
+  catalog: CatalogState,
+  key: CatalogKey,
+): CatalogViewState {
+  // Keep the last successful response visible while refreshing.
+  if (catalog.fetchedAt[key] !== null) return 'ready';
+  if (catalog.loading[key]) return 'loading';
+  return catalog.failed[key] ? 'error' : 'loading';
+}
+
+export function getCatalogCount(catalog: CatalogState, key: CatalogKey): CatalogCount {
+  const state = getCatalogViewState(catalog, key);
+  return state === 'ready' ? catalog[key].length : state;
+}
 
 // Public Axios API client
 const publicClient = axios.create({
@@ -178,6 +209,14 @@ const catalogSlice = createSlice({
 
   reducers: {
     invalidateCatalog(state) {
+      state.failed = {
+        jobs: false,
+        projects: false,
+        products: false,
+        services: false,
+        solutions: false,
+        technologies: false,
+      };
       state.fetchedAt = {
         jobs: null,
         projects: null,
@@ -195,79 +234,97 @@ const catalogSlice = createSlice({
       // Jobs
       .addCase(loadJobsThunk.pending, (state) => {
         state.loading.jobs = true;
+        state.failed.jobs = false;
       })
       .addCase(loadJobsThunk.fulfilled, (state, action) => {
         state.loading.jobs = false;
+        state.failed.jobs = false;
         state.jobs = action.payload;
         state.fetchedAt.jobs = Date.now();
       })
       .addCase(loadJobsThunk.rejected, (state) => {
         state.loading.jobs = false;
+        state.failed.jobs = true;
       })
 
       // Projects
       .addCase(loadProjectsThunk.pending, (state) => {
         state.loading.projects = true;
+        state.failed.projects = false;
       })
       .addCase(loadProjectsThunk.fulfilled, (state, action) => {
         state.loading.projects = false;
+        state.failed.projects = false;
         state.projects = action.payload;
         state.fetchedAt.projects = Date.now();
       })
       .addCase(loadProjectsThunk.rejected, (state) => {
         state.loading.projects = false;
+        state.failed.projects = true;
       })
 
       // Products
       .addCase(loadProductsThunk.pending, (state) => {
         state.loading.products = true;
+        state.failed.products = false;
       })
       .addCase(loadProductsThunk.fulfilled, (state, action) => {
         state.loading.products = false;
+        state.failed.products = false;
         state.products = action.payload;
         state.fetchedAt.products = Date.now();
       })
       .addCase(loadProductsThunk.rejected, (state) => {
         state.loading.products = false;
+        state.failed.products = true;
       })
 
       // Services
       .addCase(loadServicesThunk.pending, (state) => {
         state.loading.services = true;
+        state.failed.services = false;
       })
       .addCase(loadServicesThunk.fulfilled, (state, action) => {
         state.loading.services = false;
+        state.failed.services = false;
         state.services = action.payload;
         state.fetchedAt.services = Date.now();
       })
       .addCase(loadServicesThunk.rejected, (state) => {
         state.loading.services = false;
+        state.failed.services = true;
       })
 
       // Solutions
       .addCase(loadSolutionsThunk.pending, (state) => {
         state.loading.solutions = true;
+        state.failed.solutions = false;
       })
       .addCase(loadSolutionsThunk.fulfilled, (state, action) => {
         state.loading.solutions = false;
+        state.failed.solutions = false;
         state.solutions = action.payload;
         state.fetchedAt.solutions = Date.now();
       })
       .addCase(loadSolutionsThunk.rejected, (state) => {
         state.loading.solutions = false;
+        state.failed.solutions = true;
       })
 
       // Technologies
       .addCase(loadTechnologiesThunk.pending, (state) => {
         state.loading.technologies = true;
+        state.failed.technologies = false;
       })
       .addCase(loadTechnologiesThunk.fulfilled, (state, action) => {
         state.loading.technologies = false;
+        state.failed.technologies = false;
         state.technologies = action.payload;
         state.fetchedAt.technologies = Date.now();
       })
       .addCase(loadTechnologiesThunk.rejected, (state) => {
         state.loading.technologies = false;
+        state.failed.technologies = true;
       });
   },
 });

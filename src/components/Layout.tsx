@@ -590,12 +590,14 @@ export function Layout({ activeRoute, onNavigate, children }: LayoutProps) {
                 Offerings
               </h2>
 
-              {([
-                { label: "Services", route: "services" },
-                { label: "Solutions", route: "solutions" },
-                { label: "Technologies", route: "technologies" },
-                { label: "Products", route: "products" },
-              ] as const).map(({ label, route }) => (
+              {(
+                [
+                  { label: "Services", route: "services" },
+                  { label: "Solutions", route: "solutions" },
+                  { label: "Technologies", route: "technologies" },
+                  { label: "Products", route: "products" },
+                ] as const
+              ).map(({ label, route }) => (
                 <button
                   key={route}
                   type="button"
@@ -616,12 +618,14 @@ export function Layout({ activeRoute, onNavigate, children }: LayoutProps) {
                 Company
               </h2>
 
-              {([
-                { label: "About Us", route: "about" },
-                { label: "Portfolio", route: "projects" },
-                { label: "Careers", route: "careers" },
-                { label: "Blogs", route: "blogs" },
-              ] as const).map(({ label, route }) => (
+              {(
+                [
+                  { label: "About Us", route: "about" },
+                  { label: "Portfolio", route: "projects" },
+                  { label: "Careers", route: "careers" },
+                  { label: "Blogs", route: "blogs" },
+                ] as const
+              ).map(({ label, route }) => (
                 <button
                   key={route}
                   type="button"
@@ -661,6 +665,25 @@ export function Layout({ activeRoute, onNavigate, children }: LayoutProps) {
               </div>
             </nav>
           </div>
+          {/* Legal Navigation */}
+          <nav
+            aria-label="Legal navigation"
+            className="flex flex-wrap items-center justify-center sm:justify-start gap-x-5 gap-y-2"
+          >
+            <a
+              href="/privacy-policy"
+              className="font-body text-body-sm text-light-on-surface-variant hover:text-light-primary transition-colors"
+            >
+              Privacy Policy
+            </a>
+
+            <a
+              href="/terms-and-conditions"
+              className="font-body text-body-sm text-light-on-surface-variant hover:text-light-primary transition-colors"
+            >
+              Terms &amp; Conditions
+            </a>
+          </nav>
 
           {/* Footer Bottom */}
           <div className="pt-5 lg:pt-6 border-t border-light-outline-variant flex flex-col sm:flex-row items-center sm:items-start justify-between gap-2.5 sm:gap-4 text-center sm:text-left">

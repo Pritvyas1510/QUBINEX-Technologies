@@ -10,6 +10,8 @@ export type RouteId =
   | 'blogs'
   | 'contact'
   | 'quote'
+  | 'privacy-policy'
+  | 'terms-and-conditions'
   | 'admin';
 
 export interface NavPrefill {

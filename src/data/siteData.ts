@@ -23,9 +23,10 @@ export const PAGE_TITLES: Record<RouteId, string> = {
   blogs: 'Engineering Blog — QUBINEX Technologies',
   contact: 'Contact Us — QUBINEX Technologies',
   quote: 'Get a Quote — QUBINEX Technologies',
+  'privacy-policy': 'Privacy Policy — QUBINEX Technologies',
+  'terms-and-conditions': 'Terms & Conditions — QUBINEX Technologies',
   admin: 'Admin Panel — QUBINEX Technologies',
 };
-
 export const NAV_LINKS: Array<{ id: RouteId; label: string }> = [
   { id: 'about', label: 'About Us' },
   { id: 'services', label: 'Services' },

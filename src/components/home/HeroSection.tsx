@@ -1,12 +1,29 @@
 import { ASSETS } from '../../data/siteData';
+import type { CatalogCount } from '../../store/slices/catalogSlice';
 import type { NavigateFn } from '../../types';
 import { HeroCarousel } from './HeroCarousel';
 
 interface HeroSectionProps {
   onNavigate: NavigateFn;
-  servicesCount: number;
-  productsCount: number;
-  jobCount: number;
+  servicesCount: CatalogCount;
+  productsCount: CatalogCount;
+  jobCount: CatalogCount;
+  onRetryCounts: () => void;
+}
+
+function LiveCount({ value }: { value: CatalogCount }) {
+  if (value === 'loading') {
+    return (
+      <>
+        <span aria-hidden="true" className="inline-block align-middle h-6 w-9 rounded bg-light-outline-variant/70 motion-safe:animate-pulse" />
+        <span className="sr-only">Loading count</span>
+      </>
+    );
+  }
+  if (value === 'error') {
+    return <><span aria-hidden="true">—</span><span className="sr-only">Count unavailable</span></>;
+  }
+  return <>{value}</>;
 }
 
 export function HeroSection({
@@ -14,6 +31,7 @@ export function HeroSection({
   servicesCount,
   productsCount,
   jobCount,
+  onRetryCounts,
 }: HeroSectionProps) {
   return (
     <section className="relative overflow-hidden py-16 lg:py-24 bg-gradient-to-b from-light-surface-container-low via-light-surface to-light-surface bg-hero-grid">
@@ -91,7 +109,7 @@ export function HeroSection({
             </button>
           </div>
 
-          {/* Live Database Counts Only (Zero Fabricated Numbers) */}
+          {/* Render numbers only after a successful catalog response. */}
           <div
             data-gsap="hero"
             className="w-full pt-6 mt-2 border-t border-light-outline-variant grid grid-cols-3 gap-6"
@@ -102,7 +120,7 @@ export function HeroSection({
               className="text-left flex flex-col gap-1 cursor-pointer group"
             >
               <span className="font-headline text-headline-md text-brand-navy tabular-nums group-hover:text-light-primary transition-colors">
-                {servicesCount}
+                <LiveCount value={servicesCount} />
               </span>
               <span className="font-body text-body-sm text-light-on-surface-variant">
                 Active Services
@@ -114,7 +132,7 @@ export function HeroSection({
               className="text-left flex flex-col gap-1 cursor-pointer group"
             >
               <span className="font-headline text-headline-md text-brand-navy tabular-nums group-hover:text-light-primary transition-colors">
-                {productsCount}
+                <LiveCount value={productsCount} />
               </span>
               <span className="font-body text-body-sm text-light-on-surface-variant">
                 Products &amp; WIP
@@ -126,13 +144,25 @@ export function HeroSection({
               className="text-left flex flex-col gap-1 cursor-pointer group"
             >
               <span className="font-headline text-headline-md text-brand-navy tabular-nums group-hover:text-light-primary transition-colors">
-                {jobCount}
+                <LiveCount value={jobCount} />
               </span>
               <span className="font-body text-body-sm text-light-on-surface-variant">
                 Open Roles
               </span>
             </button>
           </div>
+          {[servicesCount, productsCount, jobCount].some((count) => count === 'error') && (
+            <div role="status" className="flex flex-wrap items-center gap-3 font-body text-body-sm text-light-on-surface-variant">
+              <span>Some live counts are unavailable.</span>
+              <button
+                type="button"
+                onClick={onRetryCounts}
+                className="font-label text-label-md text-light-primary hover:underline cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          )}
         </div>
 
         <div data-gsap="hero" className="lg:col-span-6">
