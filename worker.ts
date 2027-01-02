@@ -1,4 +1,3 @@
-
 import express from 'express';
 import { handleAsNodeRequest } from 'cloudflare:node';
 
@@ -6,6 +5,17 @@ import {
   enableWorkerDatabaseMode,
   withWorkerDatabase,
 } from './server/config/database.ts';
+
+import {
+  isDatabaseUnavailable,
+  safeErrorDetails,
+} from './server/config/workerDatabaseLifecycle.ts';
+
+import {
+  ADMIN_COOKIE_NAME,
+  extractBearerToken,
+  parseCookieHeader,
+} from './server/services/authService.ts';
 
 import { handleApiErrors } from './server/middleware/apiErrors.ts';
 import { handleUploadErrors } from './server/middleware/uploadMiddleware.ts';
@@ -27,7 +37,7 @@ const PORT = 3000;
 
 enableWorkerDatabaseMode();
 
-// Initialize existing Express application
+// Initialize Express application
 const app = express();
 
 app.set('trust proxy', 1);
@@ -35,14 +45,14 @@ app.disable('x-powered-by');
 
 app.use(express.json({ limit: '1mb' }));
 
-// Existing MVC routes
+// MVC routes
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api', publicRoutes);
 
-// Upload error handling
+// Error handling middleware
 app.use(handleUploadErrors);
-  app.use(handleApiErrors);
+app.use(handleApiErrors);
 
 // Unknown API endpoint
 app.use('/api', (_req, res) => {
@@ -54,6 +64,7 @@ app.use('/api', (_req, res) => {
 // Register internal HTTP server in Workers
 app.listen(PORT);
 
+// Cloudflare Worker handler
 export default {
   async fetch(
     request: Request,
@@ -69,35 +80,175 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
+    const startedAt = Date.now();
+    const requestId = crypto.randomUUID();
+
+    const routeGroup =
+      url.pathname.startsWith('/api/auth/')
+        ? 'auth'
+        : url.pathname.startsWith('/api/admin/')
+          ? 'admin'
+          : 'public';
+
+    const diagnostic = {
+      requestId,
+      routeGroup,
+    };
+
     // Validate backend configuration
-    if (!env.MONGODB_URI || !env.SESSION_SECRET) {
-      return Response.json(
+    if (
+      !env.MONGODB_URI?.trim() ||
+      !env.SESSION_SECRET?.trim()
+    ) {
+      console.error(
+        '[QUBINEX Worker] Configuration incomplete',
         {
-          error: 'Backend configuration is incomplete',
-        },
-        { status: 503 }
+          ...diagnostic,
+          mongoConfigured: Boolean(
+            env.MONGODB_URI?.trim()
+          ),
+          sessionConfigured: Boolean(
+            env.SESSION_SECRET?.trim()
+          ),
+        }
+      );
+
+      return unavailable(
+        requestId,
+        'BACKEND_CONFIGURATION'
       );
     }
 
+    // Avoid unnecessary MongoDB connections
+    // when public visitors have no admin credentials.
+    if (
+      request.method === 'GET' &&
+      url.pathname === '/api/auth/me' &&
+      !parseCookieHeader(
+        request.headers.get('cookie') ?? undefined,
+        ADMIN_COOKIE_NAME
+      ) &&
+      !extractBearerToken(
+        request.headers.get('authorization') ??
+          undefined
+      )
+    ) {
+      return Response.json(
+        {
+          error: 'Authentication required.',
+        },
+        {
+          status: 401,
+          headers: {
+            'Cache-Control': 'no-store',
+          },
+        }
+      );
+    }
+
+    let stage:
+      | 'database-connect'
+      | 'request-handler' = 'database-connect';
+
     try {
-      return await withWorkerDatabase(
+      const response = await withWorkerDatabase(
         env.MONGODB_URI,
         async () => {
-          return await handleAsNodeRequest(
+          stage = 'request-handler';
+
+          return handleAsNodeRequest(
             PORT,
             request
           );
         }
       );
-    } catch {
+
+      // Log backend errors with request tracking
+      if (response.status >= 500) {
+        console.error(
+          '[QUBINEX Worker] API response failed',
+          {
+            ...diagnostic,
+            stage,
+            status: response.status,
+            elapsedMs: Date.now() - startedAt,
+          }
+        );
+
+        const headers = new Headers(
+          response.headers
+        );
+
+        headers.set(
+          'X-Request-ID',
+          requestId
+        );
+
+        headers.set(
+          'Cache-Control',
+          'no-store'
+        );
+
+        if (response.status === 503) {
+          headers.set('Retry-After', '3');
+        }
+
+        return new Response(response.body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+        });
+      }
+
+      return response;
+    } catch (error) {
       console.error(
-        '[QUBINEX Worker] Backend request failed'
+        '[QUBINEX Worker] Backend request failed',
+        {
+          ...diagnostic,
+          stage,
+          elapsedMs: Date.now() - startedAt,
+          ...safeErrorDetails(error),
+        }
       );
 
-      return Response.json(
-        { error: 'Backend server unavailable' },
-        { status: 503 }
+      if (
+        stage === 'database-connect' ||
+        isDatabaseUnavailable(error)
+      ) {
+        return unavailable(
+          requestId,
+          'DATABASE_UNAVAILABLE'
+        );
+      }
+
+      return unavailable(
+        requestId,
+        'BACKEND_UNAVAILABLE'
       );
     }
   },
 };
+
+// Standard service unavailable response
+function unavailable(
+  requestId: string,
+  code: string
+): Response {
+  return Response.json(
+    {
+      error:
+        'Service temporarily unavailable. Please try again shortly.',
+      code,
+      requestId,
+    },
+    {
+      status: 503,
+      headers: {
+        'Cache-Control': 'no-store',
+        'Retry-After': '3',
+        'X-Request-ID': requestId,
+      },
+    }
+  );
+}

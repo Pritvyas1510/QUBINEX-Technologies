@@ -1,5 +1,9 @@
+import {
+  createAsyncThunk,
+  createSlice,
+  type PayloadAction,
+} from '@reduxjs/toolkit';
 
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import axios from 'axios';
 
 import type {
@@ -11,9 +15,31 @@ import type {
   TechnologyItem,
 } from '../../types';
 
-export type CatalogKey = 'jobs' | 'projects' | 'products' | 'services' | 'solutions' | 'technologies';
-export type CatalogViewState = 'loading' | 'ready' | 'error';
-export type CatalogCount = number | 'loading' | 'error';
+// =====================================================
+// CATALOG TYPES
+// =====================================================
+
+export type CatalogKey =
+  | 'jobs'
+  | 'projects'
+  | 'products'
+  | 'services'
+  | 'solutions'
+  | 'technologies';
+
+export type CatalogViewState =
+  | 'loading'
+  | 'ready'
+  | 'error';
+
+export type CatalogCount =
+  | number
+  | 'loading'
+  | 'error';
+
+// =====================================================
+// CATALOG STATE INTERFACE
+// =====================================================
 
 interface CatalogState {
   jobs: JobItem[];
@@ -43,6 +69,10 @@ interface CatalogState {
     technologies: number | null;
   };
 }
+
+// =====================================================
+// INITIAL STATE
+// =====================================================
 
 const initialState: CatalogState = {
   jobs: [],
@@ -80,32 +110,64 @@ const initialState: CatalogState = {
   },
 };
 
-// A default empty array is not proof that the database is empty.
+// =====================================================
+// CATALOG VIEW STATE
+// =====================================================
+
+// An empty initial array does not mean
+// that the database contains no records.
+
 export function getCatalogViewState(
   catalog: CatalogState,
-  key: CatalogKey,
+  key: CatalogKey
 ): CatalogViewState {
-  // Keep the last successful response visible while refreshing.
-  if (catalog.fetchedAt[key] !== null) return 'ready';
-  if (catalog.loading[key]) return 'loading';
-  return catalog.failed[key] ? 'error' : 'loading';
+  // Keep successful data visible during refreshing.
+  if (catalog.fetchedAt[key] !== null) {
+    return 'ready';
+  }
+
+  if (catalog.loading[key]) {
+    return 'loading';
+  }
+
+  return catalog.failed[key]
+    ? 'error'
+    : 'loading';
 }
 
-export function getCatalogCount(catalog: CatalogState, key: CatalogKey): CatalogCount {
-  const state = getCatalogViewState(catalog, key);
-  return state === 'ready' ? catalog[key].length : state;
+// Return valid collection count only after loading.
+export function getCatalogCount(
+  catalog: CatalogState,
+  key: CatalogKey
+): CatalogCount {
+  const state = getCatalogViewState(
+    catalog,
+    key
+  );
+
+  return state === 'ready'
+    ? catalog[key].length
+    : state;
 }
 
-// Public Axios API client
+// =====================================================
+// PUBLIC AXIOS CLIENT
+// =====================================================
+
 const publicClient = axios.create({
   baseURL: '/api',
+
   timeout: 15000,
+
   headers: {
     Accept: 'application/json',
   },
 });
 
-// Validate API responses before updating Redux
+// =====================================================
+// API RESPONSE VALIDATION
+// =====================================================
+
 function validateArray<T>(
   value: unknown,
   endpoint: string
@@ -123,11 +185,17 @@ function validateArray<T>(
   return value as T[];
 }
 
-// Jobs
+// =====================================================
+// JOBS ASYNC THUNK
+// =====================================================
+
 export const loadJobsThunk = createAsyncThunk(
   'catalog/loadJobs',
+
   async () => {
-    const { data } = await publicClient.get('/jobs');
+    const { data } = await publicClient.get(
+      '/jobs'
+    );
 
     return validateArray<JobItem>(
       data?.jobs,
@@ -136,11 +204,17 @@ export const loadJobsThunk = createAsyncThunk(
   }
 );
 
-// Projects
+// =====================================================
+// PROJECTS ASYNC THUNK
+// =====================================================
+
 export const loadProjectsThunk = createAsyncThunk(
   'catalog/loadProjects',
+
   async () => {
-    const { data } = await publicClient.get('/projects');
+    const { data } = await publicClient.get(
+      '/projects'
+    );
 
     return validateArray<ProjectItem>(
       data?.projects,
@@ -149,11 +223,17 @@ export const loadProjectsThunk = createAsyncThunk(
   }
 );
 
-// Products
+// =====================================================
+// PRODUCTS ASYNC THUNK
+// =====================================================
+
 export const loadProductsThunk = createAsyncThunk(
   'catalog/loadProducts',
+
   async () => {
-    const { data } = await publicClient.get('/products');
+    const { data } = await publicClient.get(
+      '/products'
+    );
 
     return validateArray<ProductItem>(
       data?.products,
@@ -162,11 +242,17 @@ export const loadProductsThunk = createAsyncThunk(
   }
 );
 
-// Services
+// =====================================================
+// SERVICES ASYNC THUNK
+// =====================================================
+
 export const loadServicesThunk = createAsyncThunk(
   'catalog/loadServices',
+
   async () => {
-    const { data } = await publicClient.get('/services');
+    const { data } = await publicClient.get(
+      '/services'
+    );
 
     return validateArray<ServiceItem>(
       data?.services,
@@ -175,11 +261,17 @@ export const loadServicesThunk = createAsyncThunk(
   }
 );
 
-// Solutions
+// =====================================================
+// SOLUTIONS ASYNC THUNK
+// =====================================================
+
 export const loadSolutionsThunk = createAsyncThunk(
   'catalog/loadSolutions',
+
   async () => {
-    const { data } = await publicClient.get('/solutions');
+    const { data } = await publicClient.get(
+      '/solutions'
+    );
 
     return validateArray<SolutionItem>(
       data?.solutions,
@@ -188,27 +280,58 @@ export const loadSolutionsThunk = createAsyncThunk(
   }
 );
 
-// Technologies
-export const loadTechnologiesThunk = createAsyncThunk(
-  'catalog/loadTechnologies',
-  async () => {
-    const { data } = await publicClient.get('/technologies');
+// =====================================================
+// TECHNOLOGIES ASYNC THUNK
+// =====================================================
 
-    return validateArray<TechnologyItem>(
-      data?.technologies,
-      '/technologies'
-    );
-  }
-);
+export const loadTechnologiesThunk =
+  createAsyncThunk(
+    'catalog/loadTechnologies',
 
-// Catalog Slice
+    async () => {
+      const { data } = await publicClient.get(
+        '/technologies'
+      );
+
+      return validateArray<TechnologyItem>(
+        data?.technologies,
+        '/technologies'
+      );
+    }
+  );
+
+// =====================================================
+// CATALOG REDUX SLICE
+// =====================================================
+
 const catalogSlice = createSlice({
   name: 'catalog',
 
   initialState,
 
+  // ===================================================
+  // TARGETED CACHE INVALIDATION
+  // ===================================================
+
   reducers: {
-    invalidateCatalog(state) {
+    invalidateCatalog(
+      state,
+      action: PayloadAction<
+        CatalogKey | undefined
+      >
+    ) {
+      const key = action.payload;
+
+      // Invalidate only the modified collection.
+      // Other website collections remain unaffected.
+      if (key) {
+        state.failed[key] = false;
+        state.fetchedAt[key] = null;
+
+        return;
+      }
+
+      // Full catalog invalidation remains available.
       state.failed = {
         jobs: false,
         projects: false,
@@ -217,6 +340,7 @@ const catalogSlice = createSlice({
         solutions: false,
         technologies: false,
       };
+
       state.fetchedAt = {
         jobs: null,
         projects: null,
@@ -228,107 +352,213 @@ const catalogSlice = createSlice({
     },
   },
 
+  // ===================================================
+  // ASYNC THUNK REDUCERS
+  // ===================================================
+
   extraReducers: (builder) => {
     builder
 
-      // Jobs
-      .addCase(loadJobsThunk.pending, (state) => {
-        state.loading.jobs = true;
-        state.failed.jobs = false;
-      })
-      .addCase(loadJobsThunk.fulfilled, (state, action) => {
-        state.loading.jobs = false;
-        state.failed.jobs = false;
-        state.jobs = action.payload;
-        state.fetchedAt.jobs = Date.now();
-      })
-      .addCase(loadJobsThunk.rejected, (state) => {
-        state.loading.jobs = false;
-        state.failed.jobs = true;
-      })
+      // ===============================================
+      // JOBS
+      // ===============================================
 
-      // Projects
-      .addCase(loadProjectsThunk.pending, (state) => {
-        state.loading.projects = true;
-        state.failed.projects = false;
-      })
-      .addCase(loadProjectsThunk.fulfilled, (state, action) => {
-        state.loading.projects = false;
-        state.failed.projects = false;
-        state.projects = action.payload;
-        state.fetchedAt.projects = Date.now();
-      })
-      .addCase(loadProjectsThunk.rejected, (state) => {
-        state.loading.projects = false;
-        state.failed.projects = true;
-      })
+      .addCase(
+        loadJobsThunk.pending,
+        (state) => {
+          state.loading.jobs = true;
+          state.failed.jobs = false;
+        }
+      )
 
-      // Products
-      .addCase(loadProductsThunk.pending, (state) => {
-        state.loading.products = true;
-        state.failed.products = false;
-      })
-      .addCase(loadProductsThunk.fulfilled, (state, action) => {
-        state.loading.products = false;
-        state.failed.products = false;
-        state.products = action.payload;
-        state.fetchedAt.products = Date.now();
-      })
-      .addCase(loadProductsThunk.rejected, (state) => {
-        state.loading.products = false;
-        state.failed.products = true;
-      })
+      .addCase(
+        loadJobsThunk.fulfilled,
+        (state, action) => {
+          state.loading.jobs = false;
+          state.failed.jobs = false;
 
-      // Services
-      .addCase(loadServicesThunk.pending, (state) => {
-        state.loading.services = true;
-        state.failed.services = false;
-      })
-      .addCase(loadServicesThunk.fulfilled, (state, action) => {
-        state.loading.services = false;
-        state.failed.services = false;
-        state.services = action.payload;
-        state.fetchedAt.services = Date.now();
-      })
-      .addCase(loadServicesThunk.rejected, (state) => {
-        state.loading.services = false;
-        state.failed.services = true;
-      })
+          state.jobs = action.payload;
 
-      // Solutions
-      .addCase(loadSolutionsThunk.pending, (state) => {
-        state.loading.solutions = true;
-        state.failed.solutions = false;
-      })
-      .addCase(loadSolutionsThunk.fulfilled, (state, action) => {
-        state.loading.solutions = false;
-        state.failed.solutions = false;
-        state.solutions = action.payload;
-        state.fetchedAt.solutions = Date.now();
-      })
-      .addCase(loadSolutionsThunk.rejected, (state) => {
-        state.loading.solutions = false;
-        state.failed.solutions = true;
-      })
+          state.fetchedAt.jobs = Date.now();
+        }
+      )
 
-      // Technologies
-      .addCase(loadTechnologiesThunk.pending, (state) => {
-        state.loading.technologies = true;
-        state.failed.technologies = false;
-      })
-      .addCase(loadTechnologiesThunk.fulfilled, (state, action) => {
-        state.loading.technologies = false;
-        state.failed.technologies = false;
-        state.technologies = action.payload;
-        state.fetchedAt.technologies = Date.now();
-      })
-      .addCase(loadTechnologiesThunk.rejected, (state) => {
-        state.loading.technologies = false;
-        state.failed.technologies = true;
-      });
+      .addCase(
+        loadJobsThunk.rejected,
+        (state) => {
+          state.loading.jobs = false;
+          state.failed.jobs = true;
+        }
+      )
+
+      // ===============================================
+      // PROJECTS
+      // ===============================================
+
+      .addCase(
+        loadProjectsThunk.pending,
+        (state) => {
+          state.loading.projects = true;
+          state.failed.projects = false;
+        }
+      )
+
+      .addCase(
+        loadProjectsThunk.fulfilled,
+        (state, action) => {
+          state.loading.projects = false;
+          state.failed.projects = false;
+
+          state.projects = action.payload;
+
+          state.fetchedAt.projects = Date.now();
+        }
+      )
+
+      .addCase(
+        loadProjectsThunk.rejected,
+        (state) => {
+          state.loading.projects = false;
+          state.failed.projects = true;
+        }
+      )
+
+      // ===============================================
+      // PRODUCTS
+      // ===============================================
+
+      .addCase(
+        loadProductsThunk.pending,
+        (state) => {
+          state.loading.products = true;
+          state.failed.products = false;
+        }
+      )
+
+      .addCase(
+        loadProductsThunk.fulfilled,
+        (state, action) => {
+          state.loading.products = false;
+          state.failed.products = false;
+
+          state.products = action.payload;
+
+          state.fetchedAt.products = Date.now();
+        }
+      )
+
+      .addCase(
+        loadProductsThunk.rejected,
+        (state) => {
+          state.loading.products = false;
+          state.failed.products = true;
+        }
+      )
+
+      // ===============================================
+      // SERVICES
+      // ===============================================
+
+      .addCase(
+        loadServicesThunk.pending,
+        (state) => {
+          state.loading.services = true;
+          state.failed.services = false;
+        }
+      )
+
+      .addCase(
+        loadServicesThunk.fulfilled,
+        (state, action) => {
+          state.loading.services = false;
+          state.failed.services = false;
+
+          state.services = action.payload;
+
+          state.fetchedAt.services = Date.now();
+        }
+      )
+
+      .addCase(
+        loadServicesThunk.rejected,
+        (state) => {
+          state.loading.services = false;
+          state.failed.services = true;
+        }
+      )
+
+      // ===============================================
+      // SOLUTIONS
+      // ===============================================
+
+      .addCase(
+        loadSolutionsThunk.pending,
+        (state) => {
+          state.loading.solutions = true;
+          state.failed.solutions = false;
+        }
+      )
+
+      .addCase(
+        loadSolutionsThunk.fulfilled,
+        (state, action) => {
+          state.loading.solutions = false;
+          state.failed.solutions = false;
+
+          state.solutions = action.payload;
+
+          state.fetchedAt.solutions = Date.now();
+        }
+      )
+
+      .addCase(
+        loadSolutionsThunk.rejected,
+        (state) => {
+          state.loading.solutions = false;
+          state.failed.solutions = true;
+        }
+      )
+
+      // ===============================================
+      // TECHNOLOGIES
+      // ===============================================
+
+      .addCase(
+        loadTechnologiesThunk.pending,
+        (state) => {
+          state.loading.technologies = true;
+          state.failed.technologies = false;
+        }
+      )
+
+      .addCase(
+        loadTechnologiesThunk.fulfilled,
+        (state, action) => {
+          state.loading.technologies = false;
+          state.failed.technologies = false;
+
+          state.technologies = action.payload;
+
+          state.fetchedAt.technologies = Date.now();
+        }
+      )
+
+      .addCase(
+        loadTechnologiesThunk.rejected,
+        (state) => {
+          state.loading.technologies = false;
+          state.failed.technologies = true;
+        }
+      );
   },
 });
 
-export const { invalidateCatalog } = catalogSlice.actions;
+// =====================================================
+// EXPORTS
+// =====================================================
+
+export const {
+  invalidateCatalog,
+} = catalogSlice.actions;
 
 export default catalogSlice.reducer;

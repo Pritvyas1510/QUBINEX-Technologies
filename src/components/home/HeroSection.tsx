@@ -1,7 +1,7 @@
-import { ASSETS } from '../../data/siteData';
-import type { CatalogCount } from '../../store/slices/catalogSlice';
-import type { NavigateFn } from '../../types';
-import { HeroCarousel } from './HeroCarousel';
+import { ASSETS } from "../../data/siteData";
+import type { CatalogCount } from "../../store/slices/catalogSlice";
+import type { NavigateFn } from "../../types";
+import { HeroCarousel } from "./HeroCarousel";
 
 interface HeroSectionProps {
   onNavigate: NavigateFn;
@@ -12,16 +12,24 @@ interface HeroSectionProps {
 }
 
 function LiveCount({ value }: { value: CatalogCount }) {
-  if (value === 'loading') {
+  if (value === "loading") {
     return (
       <>
-        <span aria-hidden="true" className="inline-block align-middle h-6 w-9 rounded bg-light-outline-variant/70 motion-safe:animate-pulse" />
+        <span
+          aria-hidden="true"
+          className="inline-block align-middle h-6 w-9 rounded bg-light-outline-variant/70 motion-safe:animate-pulse"
+        />
         <span className="sr-only">Loading count</span>
       </>
     );
   }
-  if (value === 'error') {
-    return <><span aria-hidden="true">—</span><span className="sr-only">Count unavailable</span></>;
+  if (value === "error") {
+    return (
+      <>
+        <span aria-hidden="true">—</span>
+        <span className="sr-only">Count unavailable</span>
+      </>
+    );
   }
   return <>{value}</>;
 }
@@ -53,7 +61,7 @@ export function HeroSection({
         className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[900px] rounded-full border border-light-primary/5 qtx-hero-orbit hidden lg:block"
       />
 
-      <div className="relative max-w-7xl mx-auto px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+      <div className="relative max-w-7xl mx-auto px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch -mt-6 md:-mt-8 lg:-mt-10">
         <div className="lg:col-span-6 flex flex-col justify-center items-start gap-6">
           <div
             data-gsap="hero"
@@ -61,9 +69,9 @@ export function HeroSection({
           >
             <img
               src={ASSETS.qMark}
-              alt=""
+              alt="logo"
               aria-hidden="true"
-              className="h-5 w-5 object-contain mix-blend-multiply"
+              className="qtx-hero-logo h-5 w-5 object-contain mix-blend-multiply"
             />
             <span>QUBINEX Technologies</span>
           </div>
@@ -72,9 +80,9 @@ export function HeroSection({
             data-gsap="hero"
             className="font-display text-display-lg-mobile md:text-[52px] md:leading-[58px] md:tracking-[-1.1px] font-bold text-brand-navy text-balance"
           >
-            Engineering Software That Moves Your Business{' '}
+            Transforming Ideas into{" "}
             <span className="bg-gradient-to-r from-light-primary via-light-primary-container to-brand-cyan bg-clip-text text-transparent">
-              Forward
+              Intelligent Digital Solutions
             </span>
           </h1>
 
@@ -82,16 +90,24 @@ export function HeroSection({
             data-gsap="hero"
             className="font-body text-body-lg text-light-on-surface-variant max-w-prose text-pretty leading-relaxed"
           >
-            We design and build custom web applications, mobile apps, SaaS platforms, APIs, and smart automation—shipped cleanly with real engineering accountability.
+            We build scalable software, modern web and mobile applications,
+            AI-powered solutions, and cloud platforms that help businesses
+            innovate, automate, and grow.
           </p>
 
-          <div data-gsap="hero" className="flex flex-wrap items-center gap-4 pt-1">
+          <div
+            data-gsap="hero"
+            className="flex flex-wrap items-center gap-4 pt-1"
+          >
             <button
               type="button"
-              onClick={() => onNavigate('quote')}
+              onClick={() => onNavigate("quote")}
               className="qtx-hero-cta relative overflow-hidden inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg whitespace-nowrap shrink-0 shadow-sm hover:bg-light-primary-container hover:-translate-y-0.5 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
             >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-title-lg"
+                aria-hidden="true"
+              >
                 rocket_launch
               </span>
               <span>Request a Quote</span>
@@ -99,11 +115,14 @@ export function HeroSection({
 
             <button
               type="button"
-              onClick={() => onNavigate('products')}
+              onClick={() => onNavigate("products")}
               className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-md bg-light-surface-container-lowest text-light-primary border border-light-outline-variant font-label text-label-lg whitespace-nowrap shrink-0 hover:bg-light-surface-container-low hover:border-light-primary/50 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
             >
               <span>View Products &amp; Repos</span>
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              <span
+                className="material-symbols-outlined text-title-lg"
+                aria-hidden="true"
+              >
                 arrow_forward
               </span>
             </button>
@@ -116,8 +135,8 @@ export function HeroSection({
           >
             <button
               type="button"
-              onClick={() => onNavigate('services')}
-              className="text-left flex flex-col gap-1 cursor-pointer group"
+              onClick={() => onNavigate("services")}
+              className="qtx-hero-stat text-left flex flex-col gap-1 cursor-pointer group"
             >
               <span className="font-headline text-headline-md text-brand-navy tabular-nums group-hover:text-light-primary transition-colors">
                 <LiveCount value={servicesCount} />
@@ -128,8 +147,8 @@ export function HeroSection({
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('products')}
-              className="text-left flex flex-col gap-1 cursor-pointer group"
+              onClick={() => onNavigate("products")}
+             className="qtx-hero-stat text-left flex flex-col gap-1 cursor-pointer group"
             >
               <span className="font-headline text-headline-md text-brand-navy tabular-nums group-hover:text-light-primary transition-colors">
                 <LiveCount value={productsCount} />
@@ -140,8 +159,8 @@ export function HeroSection({
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('careers')}
-              className="text-left flex flex-col gap-1 cursor-pointer group"
+              onClick={() => onNavigate("careers")}
+             className="qtx-hero-stat text-left flex flex-col gap-1 cursor-pointer group"
             >
               <span className="font-headline text-headline-md text-brand-navy tabular-nums group-hover:text-light-primary transition-colors">
                 <LiveCount value={jobCount} />
@@ -151,8 +170,13 @@ export function HeroSection({
               </span>
             </button>
           </div>
-          {[servicesCount, productsCount, jobCount].some((count) => count === 'error') && (
-            <div role="status" className="flex flex-wrap items-center gap-3 font-body text-body-sm text-light-on-surface-variant">
+          {[servicesCount, productsCount, jobCount].some(
+            (count) => count === "error",
+          ) && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-3 font-body text-body-sm text-light-on-surface-variant"
+            >
               <span>Some live counts are unavailable.</span>
               <button
                 type="button"
@@ -165,8 +189,16 @@ export function HeroSection({
           )}
         </div>
 
-        <div data-gsap="hero" className="lg:col-span-6">
-          <HeroCarousel />
+        <div data-gsap="hero" className="lg:col-span-6 relative min-w-0">
+          {/* Animated Carousel Background Glow */}
+          <div
+            aria-hidden="true"
+            className="qtx-carousel-glow pointer-events-none absolute inset-3 rounded-3xl bg-gradient-to-br from-blue-500/20 via-cyan-400/10 to-blue-700/20 blur-2xl"
+          />
+
+          <div className="relative h-full">
+            <HeroCarousel />
+          </div>
         </div>
       </div>
     </section>

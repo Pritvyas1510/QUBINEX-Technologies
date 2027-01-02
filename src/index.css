@@ -903,104 +903,112 @@
   }
 }
 
-/* ============================================================================
-   HERO IMAGE CAROUSEL & LANDING PAGE MOTION (30s auto-advance)
-   ============================================================================ */
+/* Existing Hero Carousel Animations */
 
-.qtx-hero-kenburns {
-  animation: qtx-kenburns 30s linear forwards;
-  will-change: transform;
+/* Keep all your existing CSS here. */
+
+
+/* ==========================================
+   QUBINEX HERO PREMIUM ANIMATIONS
+   ========================================== */
+
+.qtx-animated-gradient {
+  background-size: 220% 100%;
+  animation: qtx-gradient-flow 2.4s ease-in-out 2 alternate;
 }
 
-@keyframes qtx-kenburns {
-  from {
-    transform: scale(1) translate3d(0, 0, 0);
+@keyframes qtx-gradient-flow {
+  0% {
+    background-position: 0% 50%;
   }
-  to {
-    transform: scale(1.07) translate3d(-1%, -0.5%, 0);
-  }
-}
 
-.qtx-hero-caption {
-  animation: qtx-caption-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes qtx-caption-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.qtx-hero-orbit {
-  animation: qtx-orbit-slow 90s linear infinite;
-}
-
-@keyframes qtx-orbit-slow {
-  from {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  to {
-    transform: translate(-50%, -50%) rotate(360deg);
-  }
-}
-
-.qtx-hero-corner {
-  position: absolute;
-  z-index: 25;
-  width: 20px;
-  height: 20px;
-  border: 0 solid rgba(96, 165, 250, 0.7);
-  pointer-events: none;
-}
-
-.qtx-hero-corner-tl {
-  top: 12px;
-  left: 12px;
-  border-top-width: 2px;
-  border-left-width: 2px;
-}
-
-.qtx-hero-corner-tr {
-  top: 12px;
-  right: 12px;
-  border-top-width: 2px;
-  border-right-width: 2px;
-  opacity: 0.45;
-}
-
-.qtx-hero-cta::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 55%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-  transform: skewX(-20deg);
-  pointer-events: none;
-  animation: qtx-cta-shine 5.5s ease-in-out infinite;
-}
-
-@keyframes qtx-cta-shine {
-  0%, 70% {
-    left: -100%;
-  }
   100% {
-    left: 160%;
+    background-position: 100% 50%;
   }
 }
 
+/* Logo Animation */
+.qtx-hero-logo {
+  animation: qtx-logo-entrance 0.9s
+    cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes qtx-logo-entrance {
+  0% {
+    transform: scale(0.75) rotate(-10deg);
+  }
+
+  65% {
+    transform: scale(1.12) rotate(3deg);
+  }
+
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+/* Carousel Glow */
+.qtx-carousel-glow {
+  animation: qtx-carousel-glow 4s ease-in-out both;
+}
+
+@keyframes qtx-carousel-glow {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.97);
+  }
+
+  50% {
+    opacity: 0.8;
+    transform: scale(1.03);
+  }
+
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+}
+
+/* Statistics Hover */
+.qtx-hero-stat {
+  transition: transform 200ms ease;
+}
+
+.qtx-hero-stat:hover {
+  transform: translateY(-4px);
+}
+
+.qtx-hero-stat:active {
+  transform: translateY(0);
+}
+
+/* CTA Icon Animation */
+.qtx-hero-cta .material-symbols-outlined {
+  transition: transform 300ms ease;
+}
+
+.qtx-hero-cta:hover .material-symbols-outlined {
+  transform: translate(2px, -2px) rotate(-8deg);
+}
+
+/* Keyboard Accessibility */
+.qtx-hero-stat:focus-visible {
+  outline: 2px solid var(--color-light-primary, #2563eb);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
-  .qtx-hero-kenburns,
-  .qtx-hero-caption,
-  .qtx-hero-orbit,
-  .qtx-hero-cta::before {
+  .qtx-animated-gradient,
+  .qtx-hero-logo,
+  .qtx-carousel-glow {
     animation: none !important;
   }
-}
 
+  .qtx-hero-stat,
+  .qtx-hero-cta .material-symbols-outlined {
+    transition: none !important;
+    transform: none !important;
+  }
+}
